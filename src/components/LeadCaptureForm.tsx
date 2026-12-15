@@ -107,7 +107,11 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
     return Object.keys(errs).length === 0;
   };
 
-  const GOOGLE_SCRIPT_URL = (import.meta.env.VITE_GOOGLE_SCRIPT_URL || '').trim();
+  const GOOGLE_SCRIPT_URL = (
+    import.meta.env.GOOGLE_SCRIPT_URL ||
+    import.meta.env.VITE_GOOGLE_SCRIPT_URL ||
+    ''
+  ).trim();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
