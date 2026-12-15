@@ -1,0 +1,417 @@
+import { useState, useMemo } from 'react';
+import type { Course, CourseModule } from '../types';
+import {
+  ChevronDownIcon,
+  ChevronUpIcon,
+  ClockIcon,
+  BookOpenIcon,
+  TerminalIcon,
+  CheckCircleIcon,
+  SearchIcon,
+  LayersIcon,
+} from './Icons';
+
+interface Props {
+  course: Course;
+  onApplyForCourse?: (courseSlug: string) => void;
+}
+
+export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) => {
+  // Default all modules to collapsed/shrunk
+  const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
+  const [expandedTopics, setExpandedTopics] = useState<Record<string, boolean>>({});
+  const [searchQuery, setSearchQuery] = useState('');
+
+  const toggleModule = (moduleId: string) => {
+    setExpandedModules((prev) => ({
+      ...prev,
+      [moduleId]: !prev[moduleId],
+    }));
+  };
+
+  const toggleTopic = (topicId: string) => {
+    setExpandedTopics((prev) => ({
+      ...prev,
+      [topicId]: !prev[topicId],
+    }));
+  };
+
+  const handleExpandModulesOnly = () => {
+    const allModules: Record<string, boolean> = {};
+    course.modules.forEach((mod) => {
+      allModules[mod.id] = true;
+    });
+    setExpandedModules(allModules);
+    setExpandedTopics({});
+  };
+
+  const handleExpandAllDetails = () => {
+    const allExpanded: Record<string, boolean> = {};
+    const allTopicsExpanded: Record<string, boolean> = {};
+    course.modules.forEach((mod) => {
+      allExpanded[mod.id] = true;
+      mod.topics.forEach((t) => {
+        allTopicsExpanded[t.id] = true;
+      });
+    });
+    setExpandedModules(allExpanded);
+    setExpandedTopics(allTopicsExpanded);
+  };
+
+  const handleCollapseAll = () => {
+    setExpandedModules({});
+    setExpandedTopics({});
+  };
+
+  const filteredModules = useMemo(() => {
+    if (!searchQuery.trim()) return course.modules;
+    const query = searchQuery.toLowerCase().trim();
+
+    return course.modules
+      .map((mod) => {
+        const matchesModule =
+          mod.title.toLowerCase().includes(query) ||
+          mod.description.toLowerCase().includes(query) ||
+          (mod.partLabel && mod.partLabel.toLowerCase().includes(query)) ||
+          (mod.sectionGroup && mod.sectionGroup.toLowerCase().includes(query)) ||
+          (mod.projectHeadline && mod.projectHeadline.toLowerCase().includes(query));
+
+        const matchingTopics = mod.topics.filter(
+          (t) =>
+            t.title.toLowerCase().includes(query) ||
+            t.summary.toLowerCase().includes(query) ||
+            t.keyTakeaways.some((k) => k.toLowerCase().includes(query)) ||
+            (t.handsOnLab && t.handsOnLab.toLowerCase().includes(query))
+        );
+
+        if (matchesModule || matchingTopics.length > 0) {
+          return {
+            ...mod,
+            topics: matchingTopics.length > 0 ? matchingTopics : mod.topics,
+          };
+        }
+        return null;
+      })
+      .filter(Boolean) as CourseModule[];
+  }, [course.modules, searchQuery]);
+
+  const totalTopics = course.modules.reduce((acc, m) => acc + m.topics.length, 0);
+  const matchingTopicsCount = filteredModules.reduce((acc, m) => acc + m.topics.length, 0);
+  const expandedModuleCount = course.modules.filter((m) => !!expandedModules[m.id]).length;
+  const expandedTopicCount = Object.values(expandedTopics).filter(Boolean).length;
+  const isFiltering = searchQuery.trim().length > 0;
+
+  const isAllShrunk = expandedModuleCount === 0 && expandedTopicCount === 0;
+  const isAllModulesOnly =
+    expandedModuleCount === course.modules.length &&
+    course.modules.length > 0 &&
+    expandedTopicCount === 0;
+  const isAllDetailsExpanded =
+    expandedModuleCount === course.modules.length &&
+    expandedTopicCount === totalTopics &&
+    totalTopics > 0;
+
+  const stateSummaryBadge = isAllShrunk
+    ? 'All modules collapsed'
+    : isAllDetailsExpanded
+      ? 'All modules & labs open'
+      : isAllModulesOnly
+        ? 'All modules open'
+        : `${expandedModuleCount} of ${course.modules.length} modules open`;
+
+  return (
+    <div id="curriculum-breakdown" className="curriculum-container">
+      <div className="curriculum-header">
+        <div className="curriculum-title-wrap">
+          <span className="section-kicker">Course Syllabus</span>
+          <h3 className="curriculum-heading">Module-by-Module Topic Breakdown</h3>
+          <p className="curriculum-sub">
+            Click any module to expand its topics, or select a topic to inspect practical skills and hands-on labs.
+          </p>
+        </div>
+
+        <div className="curriculum-toolbar">
+          <div className="curriculum-search-box">
+            <SearchIcon size={15} className="search-icon" aria-hidden="true" />
+            <input
+              type="text"
+              aria-label={`Search topics in ${course.title}`}
+              placeholder="Search topics (SQL, Python, dbt, RAG)..."
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                if (e.target.value.trim()) {
+                  const autoExp: Record<string, boolean> = {};
+                  course.modules.forEach((m) => (autoExp[m.id] = true));
+                  setExpandedModules(autoExp);
+                }
+              }}
+              className="curriculum-search-input"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                onClick={() => setSearchQuery('')}
+                className="clear-search-btn"
+                aria-label="Clear topic search"
+                title="Clear search"
+              >
+                ✕
+              </button>
+            )}
+          </div>
+
+          <div className="curriculum-actions" role="group" aria-label="Expand or collapse syllabus">
+            <button
+              type="button"
+              onClick={handleExpandModulesOnly}
+              aria-pressed={isAllModulesOnly}
+              className={`seg-btn ${isAllModulesOnly ? 'is-active-control' : ''}`}
+              title="Open all modules to see every topic"
+            >
+              <ChevronDownIcon size={14} aria-hidden="true" />
+              <span>Expand All</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleExpandAllDetails}
+              aria-pressed={isAllDetailsExpanded}
+              className={`seg-btn ${isAllDetailsExpanded ? 'is-active-control' : ''}`}
+              title="Open all modules and every topic's skills & lab exercise"
+            >
+              <LayersIcon size={14} aria-hidden="true" />
+              <span>Show All Labs</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleCollapseAll}
+              aria-pressed={isAllShrunk}
+              className={`seg-btn ${isAllShrunk ? 'is-active-control' : ''}`}
+              title="Collapse all modules back to a compact list"
+            >
+              <ChevronUpIcon size={14} aria-hidden="true" />
+              <span>Shrink All</span>
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <div className="curriculum-status-bar" aria-live="polite">
+        {isFiltering ? (
+          <span className="status-item">
+            Found <strong>{filteredModules.length}</strong> modules ({matchingTopicsCount} topics) matching &ldquo;{searchQuery.trim()}&rdquo;
+          </span>
+        ) : (
+          <div className="status-metrics">
+            <span className="status-item"><strong>{course.modules.length}</strong> Modules</span>
+            <span className="status-separator" aria-hidden="true">&bull;</span>
+            <span className="status-item"><strong>{totalTopics}</strong> Topics</span>
+            <span className="status-separator" aria-hidden="true">&bull;</span>
+            <span className="status-item"><strong>{course.duration}</strong></span>
+          </div>
+        )}
+        <span className={`status-state-pill ${isAllShrunk ? 'state-shrunk' : 'state-expanded'}`}>
+          {stateSummaryBadge}
+          {expandedTopicCount > 0 && !isAllDetailsExpanded ? ` • ${expandedTopicCount} labs open` : ''}
+        </span>
+      </div>
+
+      <div className="modules-accordion-list">
+        {filteredModules.length === 0 ? (
+          <div className="no-topics-found">
+            <p>No topics found for &ldquo;{searchQuery}&rdquo; in this course.</p>
+            <button
+              type="button"
+              onClick={() => setSearchQuery('')}
+              className="reset-filter-btn"
+            >
+              Show All Modules
+            </button>
+          </div>
+        ) : (
+          filteredModules.map((module, idx) => {
+            const isExpanded = !!expandedModules[module.id];
+            const prevMod = idx > 0 ? filteredModules[idx - 1] : null;
+            const showPartHeader =
+              !!module.partLabel &&
+              (!prevMod ||
+                prevMod.partLabel !== module.partLabel ||
+                prevMod.sectionGroup !== module.sectionGroup);
+
+            return (
+              <div key={module.id} className="module-group-entry">
+                {showPartHeader && (
+                  <div className="curriculum-part-divider">
+                    <span className="part-divider-kicker">{module.partLabel}</span>
+                    {module.sectionGroup && (
+                      <h4 className="part-divider-heading">{module.sectionGroup}</h4>
+                    )}
+                  </div>
+                )}
+
+                <div
+                  className={`accordion-module-card ${isExpanded ? 'is-expanded' : 'is-collapsed'}`}
+                  style={{
+                    borderLeftColor: isExpanded ? course.colorScheme.primary : undefined,
+                  }}
+                >
+                  <button
+                    type="button"
+                    className="module-header-btn"
+                    onClick={() => toggleModule(module.id)}
+                    aria-expanded={isExpanded}
+                    aria-controls={`module-content-${module.id}`}
+                  >
+                    <div className="module-header-left">
+                      <span
+                        className="module-number-pill"
+                        style={{
+                          backgroundColor: isExpanded ? course.colorScheme.primary : course.colorScheme.chipBg,
+                          color: isExpanded ? '#ffffff' : course.colorScheme.chipText,
+                        }}
+                      >
+                        {String(module.moduleNumber).padStart(2, '0')}
+                      </span>
+                      <div className="module-title-box">
+                        <h4 className="module-title-text">{module.title}</h4>
+                        <p className="module-desc-preview">{module.description}</p>
+                      </div>
+                    </div>
+
+                    <div className="module-header-right">
+                      <div className="module-meta-badges">
+                        <span className="meta-badge">
+                          <ClockIcon size={13} aria-hidden="true" />
+                          {module.duration}
+                        </span>
+                        <span className="meta-badge">
+                          <BookOpenIcon size={13} aria-hidden="true" />
+                          {module.topics.length} Topics
+                        </span>
+                      </div>
+
+                      <span className={`module-state-pill ${isExpanded ? 'is-expanded-pill' : 'is-shrunk-pill'}`}>
+                        {isExpanded ? 'Open \u2022 Shrink' : 'Show topics'}
+                      </span>
+
+                      <div className={`toggle-icon-wrap ${isExpanded ? 'rotated' : ''}`} aria-hidden="true">
+                        <ChevronDownIcon size={18} />
+                      </div>
+                    </div>
+                  </button>
+
+                  {isExpanded && (
+                    <div id={`module-content-${module.id}`} className="module-body-expanded">
+                      {module.projectHeadline && (
+                        <div className="module-project-banner">
+                          <div className="project-banner-icon" aria-hidden="true">
+                            <TerminalIcon size={15} />
+                          </div>
+                          <div className="project-banner-content">
+                            <span className="project-banner-label">Module Project:</span>
+                            <span className="project-banner-title">{module.projectHeadline}</span>
+                          </div>
+                        </div>
+                      )}
+
+                      <div className="topics-sublist">
+                        {module.topics.map((topic, tIdx) => {
+                          const isTopicExpanded = !!expandedTopics[topic.id];
+                          const topicPanelId = `topic-details-${topic.id}`;
+
+                          return (
+                            <div
+                              key={topic.id}
+                              className={`topic-item-card ${isTopicExpanded ? 'is-topic-expanded' : ''}`}
+                            >
+                              <button
+                                type="button"
+                                className="topic-item-header"
+                                onClick={() => toggleTopic(topic.id)}
+                                aria-expanded={isTopicExpanded}
+                                aria-controls={topicPanelId}
+                              >
+                                <span className="topic-title-row">
+                                  <span className="topic-index-badge">
+                                    {String(module.moduleNumber).padStart(2, '0')}.{tIdx + 1}
+                                  </span>
+                                  <span className="topic-title">{topic.title}</span>
+                                </span>
+
+                                <span className="topic-meta-row">
+                                  <span className="topic-duration-tag">
+                                    <ClockIcon size={12} aria-hidden="true" /> {topic.duration}
+                                  </span>
+                                  <span className={`topic-expand-indicator ${isTopicExpanded ? 'is-open' : ''}`}>
+                                    {isTopicExpanded ? (
+                                      <>
+                                        <span>Hide lab</span>
+                                        <ChevronUpIcon size={14} aria-hidden="true" />
+                                      </>
+                                    ) : (
+                                      <>
+                                        <span>Skills &amp; lab</span>
+                                        <ChevronDownIcon size={14} aria-hidden="true" />
+                                      </>
+                                    )}
+                                  </span>
+                                </span>
+                              </button>
+
+                              <p className="topic-summary">{topic.summary}</p>
+
+                              {isTopicExpanded && (
+                                <div id={topicPanelId} className="topic-deep-details">
+                                  <div className="takeaways-block">
+                                    <span className="takeaways-heading">Skills You Will Practice</span>
+                                    <ul className="takeaways-list">
+                                      {topic.keyTakeaways.map((takeaway, kIdx) => (
+                                        <li key={kIdx} className="takeaway-item">
+                                          <CheckCircleIcon size={14} className="takeaway-check" aria-hidden="true" />
+                                          <span>{takeaway}</span>
+                                        </li>
+                                      ))}
+                                    </ul>
+                                  </div>
+
+                                  {topic.handsOnLab && (
+                                    <div className="topic-lab-card">
+                                      <div className="lab-label">
+                                        <TerminalIcon size={13} aria-hidden="true" />
+                                        <span>Hands-On Lab</span>
+                                      </div>
+                                      <div className="lab-desc">{topic.handsOnLab}</div>
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
+                          );
+                        })}
+                      </div>
+
+                      <div className="module-footer-action">
+                        <span className="footer-action-note">
+                          Want to learn this in {course.title}?
+                        </span>
+                        {onApplyForCourse && (
+                          <button
+                            type="button"
+                            className="btn-enroll-module"
+                            onClick={() => onApplyForCourse(course.slug)}
+                          >
+                            Enquire about this course &rarr;
+                          </button>
+                        )}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              </div>
+            );
+          })
+        )}
+      </div>
+    </div>
+  );
+};
