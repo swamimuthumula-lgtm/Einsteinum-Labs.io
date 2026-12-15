@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import type { LeadApplication } from '../types';
 import {
   CheckCircleIcon,
@@ -33,9 +33,11 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
 
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [touched, setTouched] = useState<Record<string, boolean>>({});
+  const [hasSubmittedInvalid, setHasSubmittedInvalid] = useState(false);
   const [submitError, setSubmitError] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedLead, setSubmittedLead] = useState<LeadApplication | null>(null);
+  const errorSummaryRef = useRef<HTMLDivElement>(null);
 
   const validateField = (field: 'fullName' | 'email' | 'phone', value: string): string => {
     if (field === 'fullName') {
@@ -86,8 +88,13 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!validate()) return;
+    if (!validate()) {
+      setHasSubmittedInvalid(true);
+      requestAnimationFrame(() => errorSummaryRef.current?.focus());
+      return;
+    }
 
+    setHasSubmittedInvalid(false);
     setSubmitError('');
     setIsSubmitting(true);
 
@@ -141,6 +148,7 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
 
   const handleResetForm = () => {
     setSubmittedLead(null);
+    setHasSubmittedInvalid(false);
     setSubmitError('');
     setFormData({
       fullName: '',
@@ -276,6 +284,37 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
                 </div>
 
                 <form onSubmit={handleSubmit} noValidate className="form-body">
+                  {hasSubmittedInvalid && Object.values(errors).some(Boolean) && (
+                    <div
+                      ref={errorSummaryRef}
+                      className="form-error-summary"
+                      role="alert"
+                      tabIndex={-1}
+                      aria-labelledby="form-error-summary-title"
+                    >
+                      <h4 id="form-error-summary-title" className="error-summary-title">
+                        Please fix the highlighted fields:
+                      </h4>
+                      <ul className="error-summary-list">
+                        {errors.fullName && (
+                          <li>
+                            <a href="#fullName">{errors.fullName}</a>
+                          </li>
+                        )}
+                        {errors.email && (
+                          <li>
+                            <a href="#email">{errors.email}</a>
+                          </li>
+                        )}
+                        {errors.phone && (
+                          <li>
+                            <a href="#phone">{errors.phone}</a>
+                          </li>
+                        )}
+                      </ul>
+                    </div>
+                  )}
+
                   <div className="form-field-group">
                     <label htmlFor="fullName" className="form-label">
                       Full Name <span className="req-star" aria-hidden="true">*</span>
@@ -283,6 +322,7 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
                     <input
                       id="fullName"
                       type="text"
+                      autoComplete="name"
                       required
                       placeholder="Alex Morgan"
                       value={formData.fullName}
@@ -313,6 +353,8 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
                       <input
                         id="email"
                         type="email"
+                        autoComplete="email"
+                        inputMode="email"
                         required
                         placeholder="alex.morgan@example.com"
                         value={formData.email}
@@ -342,6 +384,8 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
                       <input
                         id="phone"
                         type="tel"
+                        autoComplete="tel"
+                        inputMode="tel"
                         required
                         placeholder="+1 (555) 234-5678"
                         value={formData.phone}

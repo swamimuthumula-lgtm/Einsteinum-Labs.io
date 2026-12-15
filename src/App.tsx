@@ -55,13 +55,17 @@ export function App() {
 
   return (
     <div className="saas-app-wrapper">
+      <a href="#main-content" className="skip-link">
+        Skip to main content
+      </a>
+
       <Navbar
         theme={theme}
         onThemeChange={setTheme}
         onEnrollClick={() => scrollToSection('apply-section')}
       />
 
-      <main>
+      <main id="main-content" tabIndex={-1}>
         <Hero
           onExploreCourses={handleExploreCourses}
           onApplyNow={() => scrollToSection('apply-section')}
@@ -74,6 +78,7 @@ export function App() {
         />
 
         <ComparisonTable
+          activeCourseSlug={activeCourseTab}
           onSelectTrack={handleApplyForCourse}
         />
 

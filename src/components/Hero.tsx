@@ -13,6 +13,38 @@ interface Props {
 export const Hero = ({ onExploreCourses, onApplyNow }: Props) => {
   return (
     <section className="hero-section">
+      <div className="hero-ambient-layer" aria-hidden="true">
+        <span className="ambient-orb orb-one"></span>
+        <span className="ambient-orb orb-two"></span>
+        <span className="ambient-orb orb-three"></span>
+        <svg
+          className="hero-bg-graphic"
+          viewBox="0 0 1200 600"
+          fill="none"
+          preserveAspectRatio="xMidYMid slice"
+        >
+          <defs>
+            <linearGradient id="heroFlowLineA" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="var(--track-da-primary)" stopOpacity="0" />
+              <stop offset="45%" stopColor="var(--track-da-primary)" stopOpacity="0.32" />
+              <stop offset="100%" stopColor="var(--track-sf-primary)" stopOpacity="0" />
+            </linearGradient>
+            <linearGradient id="heroFlowLineB" x1="0%" y1="0%" x2="100%" y2="0%">
+              <stop offset="0%" stopColor="var(--track-ds-primary)" stopOpacity="0" />
+              <stop offset="55%" stopColor="var(--track-ds-primary)" stopOpacity="0.28" />
+              <stop offset="100%" stopColor="var(--track-da-primary)" stopOpacity="0" />
+            </linearGradient>
+          </defs>
+          <circle cx="940" cy="290" r="240" stroke="var(--border-strong)" strokeWidth="1" strokeDasharray="6 8" opacity="0.65" />
+          <circle cx="940" cy="290" r="165" stroke="var(--brand-primary)" strokeWidth="1" opacity="0.22" />
+          <circle cx="940" cy="290" r="325" stroke="var(--track-sf-primary)" strokeWidth="1" strokeDasharray="3 9" opacity="0.22" />
+          <path d="M-40 430 C 260 350, 480 490, 790 360 C 960 288, 1080 210, 1260 245" stroke="url(#heroFlowLineA)" strokeWidth="1.75" />
+          <path d="M-20 210 C 220 280, 490 120, 760 230 C 940 302, 1090 385, 1260 340" stroke="url(#heroFlowLineB)" strokeWidth="1.5" />
+          <circle cx="760" cy="230" r="4.5" fill="var(--track-ds-primary)" opacity="0.35" />
+          <circle cx="790" cy="360" r="5" fill="var(--track-da-primary)" opacity="0.38" />
+          <circle cx="1090" cy="336" r="4.5" fill="var(--track-sf-primary)" opacity="0.4" />
+        </svg>
+      </div>
       <div className="section-container hero-container">
         <div className="hero-copy">
           <div className="hero-kicker">
@@ -69,7 +101,7 @@ export const Hero = ({ onExploreCourses, onApplyNow }: Props) => {
         <div className="hero-directory-card">
           <div className="directory-header">
             <span className="directory-title">Course Directory</span>
-            <span className="directory-badge">Select a track</span>
+            <span className="directory-badge">3 Career Tracks</span>
           </div>
 
           <div className="hero-tracks-list">
@@ -129,7 +161,11 @@ export const Hero = ({ onExploreCourses, onApplyNow }: Props) => {
           </div>
 
           <div className="directory-footer">
-            <span>Click any track to inspect its full expandable syllabus below.</span>
+            <div className="directory-trust-pills">
+              <span className="directory-trust-pill">Cohort Live Sessions</span>
+              <span className="directory-trust-pill">105 Inspectable Topics</span>
+              <span className="directory-trust-pill">Portfolio Capstones</span>
+            </div>
           </div>
         </div>
       </div>

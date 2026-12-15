@@ -1,4 +1,4 @@
-import { useState, useMemo } from 'react';
+import { useState, useMemo, useDeferredValue } from 'react';
 import type { Course, CourseModule } from '../types';
 import {
   ChevronDownIcon,
@@ -21,6 +21,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
   const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
   const [expandedTopics, setExpandedTopics] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState('');
+  const deferredQuery = useDeferredValue(searchQuery);
 
   const toggleModule = (moduleId: string) => {
     setExpandedModules((prev) => ({
@@ -64,8 +65,8 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
   };
 
   const filteredModules = useMemo(() => {
-    if (!searchQuery.trim()) return course.modules;
-    const query = searchQuery.toLowerCase().trim();
+    if (!deferredQuery.trim()) return course.modules;
+    const query = deferredQuery.toLowerCase().trim();
 
     return course.modules
       .map((mod) => {
@@ -93,7 +94,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
         return null;
       })
       .filter(Boolean) as CourseModule[];
-  }, [course.modules, searchQuery]);
+  }, [course.modules, deferredQuery]);
 
   const totalTopics = course.modules.reduce((acc, m) => acc + m.topics.length, 0);
   const matchingTopicsCount = filteredModules.reduce((acc, m) => acc + m.topics.length, 0);

@@ -76,6 +76,7 @@ export const CoursesSection = ({
                 aria-pressed={isActive}
                 style={{
                   borderColor: isActive ? course.colorScheme.primary : undefined,
+                  borderTopWidth: isActive ? '3px' : undefined,
                   boxShadow: isActive ? `0 0 0 1px ${course.colorScheme.primary}, 0 10px 25px -8px rgba(15, 23, 42, 0.12)` : undefined,
                 }}
               >

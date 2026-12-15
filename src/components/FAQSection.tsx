@@ -34,7 +34,12 @@ export const FAQSection = () => {
                   aria-expanded={isOpen}
                   aria-controls={answerId}
                 >
-                  <span className="faq-question-text">{faq.question}</span>
+                  <span className="faq-question-lead">
+                    <span className="faq-index-pill" aria-hidden="true">
+                      {String(idx + 1).padStart(2, '0')}
+                    </span>
+                    <span className="faq-question-text">{faq.question}</span>
+                  </span>
                   <span className="faq-icon-wrap" aria-hidden="true">
                     {isOpen ? <ChevronUpIcon size={18} /> : <ChevronDownIcon size={18} />}
                   </span>

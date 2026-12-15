@@ -7,7 +7,7 @@ export const COURSES_DATA: Course[] = [
     title: 'Data Analyst Career Track',
     tagline: 'Master SQL, Power BI, Python & Tableau to drive mission-critical business decisions with high-impact visualizations.',
     badge: 'Analytics Track',
-    duration: '12 Weeks (120+ Hours)',
+    duration: '12 Weeks (120+ Hourkljhgfdsas)',
     level: 'Beginner to Intermediate',
     colorScheme: {
       primary: 'var(--track-da-primary)',
