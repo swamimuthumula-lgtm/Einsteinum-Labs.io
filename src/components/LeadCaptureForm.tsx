@@ -1,12 +1,10 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import type { LeadApplication } from '../types';
 import {
   CheckCircleIcon,
   ShieldCheckIcon,
-  UsersIcon,
   FileTextIcon,
   ClockIcon,
-  XIcon,
 } from './Icons';
 
 interface Props {
@@ -38,33 +36,6 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
   const [submitError, setSubmitError] = useState<string>('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submittedLead, setSubmittedLead] = useState<LeadApplication | null>(null);
-  const [allLeads, setAllLeads] = useState<LeadApplication[]>(() => {
-    try {
-      const stored = localStorage.getItem('saas_course_leads');
-      return stored ? JSON.parse(stored) : [];
-    } catch {
-      return [];
-    }
-  });
-  const [showAdminDrawer, setShowAdminDrawer] = useState(false);
-
-  useEffect(() => {
-    if (!showAdminDrawer) return;
-    const prevOverflow = document.body.style.overflow;
-    document.body.style.overflow = 'hidden';
-
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setShowAdminDrawer(false);
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-
-    return () => {
-      document.body.style.overflow = prevOverflow;
-      window.removeEventListener('keydown', handleKeyDown);
-    };
-  }, [showAdminDrawer]);
 
   const validateField = (field: 'fullName' | 'email' | 'phone', value: string): string => {
     if (field === 'fullName') {
@@ -160,14 +131,6 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
           new Date().toLocaleDateString(),
       };
 
-      const updated = [newLead, ...allLeads];
-      setAllLeads(updated);
-      try {
-        localStorage.setItem('saas_course_leads', JSON.stringify(updated));
-      } catch {
-        // ignore
-      }
-
       setSubmittedLead(newLead);
     } catch {
       setSubmitError('Could not reach the Google Sheet endpoint. Please check your internet connection or Web App URL and try again.');
@@ -249,18 +212,6 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
                   <p className="perk-text">Choose weekend live cohorts, weekday evenings, or self-paced mentoring.</p>
                 </div>
               </div>
-            </div>
-
-            <div className="lead-admin-preview-box">
-              <button
-                type="button"
-                className="btn-view-leads"
-                onClick={() => setShowAdminDrawer(true)}
-              >
-                <UsersIcon size={15} aria-hidden="true" />
-                <span>Saved Enquiries ({allLeads.length})</span>
-              </button>
-              <span className="admin-preview-hint">Stored locally in this browser</span>
             </div>
           </div>
 
@@ -516,93 +467,6 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
         </div>
       </div>
 
-      {showAdminDrawer && (
-        <div
-          className="admin-modal-backdrop"
-          onClick={() => setShowAdminDrawer(false)}
-        >
-          <div
-            className="admin-modal-panel"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="submissions-modal-title"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="admin-modal-header">
-              <div className="admin-header-title">
-                <UsersIcon size={18} aria-hidden="true" />
-                <h3 id="submissions-modal-title">Saved Candidate Enquiries</h3>
-              </div>
-              <button
-                type="button"
-                className="btn-close-modal"
-                aria-label="Close enquiries dialog"
-                onClick={() => setShowAdminDrawer(false)}
-              >
-                <XIcon size={18} aria-hidden="true" />
-              </button>
-            </div>
-
-            <div className="admin-modal-body">
-              {allLeads.length === 0 ? (
-                <div className="empty-leads-notice">
-                  <p>No enquiries submitted yet. Fill out the form to see saved records here.</p>
-                </div>
-              ) : (
-                <div className="admin-leads-table-wrap">
-                  <table className="admin-leads-table">
-                    <thead>
-                      <tr>
-                        <th>Ref ID</th>
-                        <th>Candidate</th>
-                        <th>Course</th>
-                        <th>Contact</th>
-                        <th>Experience</th>
-                        <th>Schedule</th>
-                        <th>Submitted</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {allLeads.map((lead) => (
-                        <tr key={lead.id}>
-                          <td><span className="lead-tag">{lead.id}</span></td>
-                          <td><strong>{lead.fullName}</strong></td>
-                          <td>{courseDisplayName(lead.courseSelected)}</td>
-                          <td>
-                            <div>{lead.email}</div>
-                            <small className="text-muted">{lead.phone}</small>
-                          </td>
-                          <td>{lead.experienceLevel}</td>
-                          <td>{lead.preferredBatch}</td>
-                          <td><small>{lead.submittedAt}</small></td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </div>
-
-            <div className="admin-modal-footer">
-              <span className="records-count">{allLeads.length} record(s) saved in browser</span>
-              {allLeads.length > 0 && (
-                <button
-                  type="button"
-                  className="btn-clear-leads"
-                  onClick={() => {
-                    if (confirm('Clear saved enquiry records?')) {
-                      localStorage.removeItem('saas_course_leads');
-                      setAllLeads([]);
-                    }
-                  }}
-                >
-                  Clear Records
-                </button>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 };
