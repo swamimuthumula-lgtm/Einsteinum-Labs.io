@@ -17,6 +17,18 @@ export const ChevronUpIcon = ({ size = 16, className = '', ...props }: IconProps
   </svg>
 );
 
+export const ChevronLeftIcon = ({ size = 16, className = '', ...props }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+    <polyline points="15 18 9 12 15 6" />
+  </svg>
+);
+
+export const ChevronRightIcon = ({ size = 16, className = '', ...props }: IconProps) => (
+  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
+    <polyline points="9 18 15 12 9 6" />
+  </svg>
+);
+
 export const CheckCircleIcon = ({ size = 16, className = '', ...props }: IconProps) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" className={className} {...props}>
     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />

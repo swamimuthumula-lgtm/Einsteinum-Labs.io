@@ -476,6 +476,10 @@ textarea:focus-visible {
   gap: 56px;
 }
 
+.hero-copy {
+  min-width: 0;
+}
+
 .hero-headline {
   font-family: var(--font-display);
   font-size: clamp(38px, 4.4vw, 56px);
@@ -573,12 +577,17 @@ textarea:focus-visible {
 
 /* Hero Interactive Syllabus Blueprint */
 .hero-blueprint {
+  min-width: 0;
   background: var(--bg-hero-elevated);
   border: 1px solid var(--border-hero);
   border-radius: var(--radius-md);
   display: flex;
   flex-direction: column;
   overflow: hidden;
+}
+
+.track-label-mobile {
+  display: none;
 }
 
 .blueprint-track-bar {
@@ -628,10 +637,16 @@ textarea:focus-visible {
 
 .blueprint-map-meta {
   display: flex;
-  align-items: baseline;
+  align-items: center;
   justify-content: space-between;
-  flex-wrap: wrap;
-  gap: 8px;
+  gap: 12px;
+}
+
+.blueprint-course-summary {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
 }
 
 .blueprint-course-name {
@@ -648,11 +663,55 @@ textarea:focus-visible {
   color: var(--text-hero-muted);
 }
 
+.blueprint-stepper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.blueprint-step-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--border-hero);
+  background: var(--bg-hero);
+  color: var(--text-hero);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: background-color var(--duration-fast) var(--ease-out-expo), border-color var(--duration-fast) var(--ease-out-expo), opacity var(--duration-fast) var(--ease-out-expo);
+}
+
+.blueprint-step-btn:hover:not(:disabled) {
+  border-color: var(--accent-hero);
+}
+
+.blueprint-step-btn:disabled {
+  opacity: 0.35;
+  cursor: not-allowed;
+}
+
+.blueprint-step-readout {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: var(--text-hero-muted);
+  min-width: 40px;
+  text-align: center;
+}
+
 .blueprint-module-strip {
   display: flex;
   align-items: stretch;
   gap: 4px;
   width: 100%;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+.blueprint-module-strip::-webkit-scrollbar {
+  display: none;
 }
 
 .blueprint-mod-seg {
@@ -2689,16 +2748,96 @@ button.faq-question-row {
   .mobile-hamburger-btn {
     display: flex;
   }
-  .hero-facts-strip,
-  .blueprint-track-bar {
+  .hero-section {
+    padding: 36px 0 48px;
+  }
+  .hero-container {
+    gap: 28px;
+  }
+  .hero-headline {
+    font-size: clamp(30px, 8vw, 40px);
+    margin-bottom: 14px;
+  }
+  .hero-subtext {
+    font-size: 16px;
+    margin-bottom: 20px;
+  }
+  .hero-actions-group {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+    margin-bottom: 24px;
+  }
+  .btn-hero-primary,
+  .btn-hero-secondary {
+    width: 100%;
+    justify-content: center;
+  }
+  .hero-facts-strip {
     grid-template-columns: 1fr;
+    gap: 12px;
+    padding-top: 16px;
+  }
+  .track-label-desktop {
+    display: none;
+  }
+  .track-label-mobile {
+    display: inline;
   }
   .blueprint-track-btn {
-    border-right: none;
-    border-bottom: 1px solid var(--border-hero);
+    padding: 10px 8px;
+    gap: 6px;
+    font-size: 13px;
   }
-  .blueprint-track-btn:last-child {
-    border-bottom: none;
+  .blueprint-map-wrap {
+    padding: 14px 16px;
+  }
+  .blueprint-step-btn {
+    width: 40px;
+    height: 40px;
+  }
+  .blueprint-module-strip {
+    gap: 6px;
+    padding-bottom: 2px;
+    scroll-snap-type: x proximity;
+    -webkit-overflow-scrolling: touch;
+  }
+  .blueprint-mod-seg {
+    flex: 0 0 auto;
+    min-width: 44px;
+    height: 40px;
+    font-size: 12px;
+    scroll-snap-align: center;
+  }
+  .blueprint-specimen-body {
+    padding: 16px;
+  }
+  .specimen-topic-item {
+    align-items: flex-start;
+  }
+  .specimen-topic-title {
+    white-space: normal;
+    line-height: 1.4;
+  }
+  .specimen-footer {
+    padding: 14px 16px;
+    flex-direction: column;
+    align-items: flex-start;
+  }
+  .curriculum-toolbar {
+    width: 100%;
+  }
+  .curriculum-search-box {
+    width: 100%;
+    min-width: 0;
+  }
+  .curriculum-actions {
+    width: 100%;
+  }
+  .seg-btn {
+    flex: 1 1 0;
+    justify-content: center;
+    min-height: 36px;
   }
   .lead-form-card {
     padding: 24px;
@@ -2731,16 +2870,11 @@ button.faq-question-row {
   .section-container {
     padding: 0 16px;
   }
-  .hero-section,
   .courses-section,
   .comparison-section,
   .lead-capture-section,
   .faq-section {
     padding: 56px 0;
-  }
-  .specimen-footer {
-    flex-direction: column;
-    align-items: flex-start;
   }
 }
 

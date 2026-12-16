@@ -1,7 +1,9 @@
-import { useState } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { COURSES_DATA } from '../data/coursesData';
 import {
   ArrowRightIcon,
+  ChevronLeftIcon,
+  ChevronRightIcon,
   DatabaseIcon,
   BrainIcon,
   CloudIcon,
@@ -21,6 +23,12 @@ const SHORT_NAMES: Record<string, string> = {
   snowflake: 'Snowflake AI',
 };
 
+const COMPACT_NAMES: Record<string, string> = {
+  'data-analyst': 'Analyst',
+  'data-scientist': 'Scientist',
+  snowflake: 'Snowflake',
+};
+
 export const Hero = ({
   activeCourseSlug,
   onSelectCourse,
@@ -28,6 +36,7 @@ export const Hero = ({
   onApplyNow,
 }: Props) => {
   const [moduleIndexes, setModuleIndexes] = useState<Record<string, number>>({});
+  const moduleStripRef = useRef<HTMLDivElement>(null);
 
   const totalModules = COURSES_DATA.reduce((sum, c) => sum + c.modules.length, 0);
   const totalTopics = COURSES_DATA.reduce(
@@ -49,6 +58,20 @@ export const Hero = ({
     (sum, m) => sum + m.topics.length,
     0
   );
+
+  const setActiveModuleIndex = (nextIdx: number) => {
+    const bounded = Math.max(0, Math.min(nextIdx, activeCourse.modules.length - 1));
+    setModuleIndexes((prev) => ({ ...prev, [activeCourse.slug]: bounded }));
+  };
+
+  useEffect(() => {
+    const strip = moduleStripRef.current;
+    if (!strip) return;
+    const activeBtn = strip.querySelector<HTMLButtonElement>('[aria-pressed="true"]');
+    if (activeBtn && strip.scrollWidth > strip.clientWidth) {
+      activeBtn.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+    }
+  }, [selectedIdx, activeCourse.slug]);
 
   const renderTrackIcon = (slug: string) => {
     switch (slug) {
@@ -120,7 +143,8 @@ export const Hero = ({
                   onClick={() => onSelectCourse(course.slug)}
                 >
                   {renderTrackIcon(course.slug)}
-                  <span>{SHORT_NAMES[course.slug]}</span>
+                  <span className="track-label-desktop">{SHORT_NAMES[course.slug]}</span>
+                  <span className="track-label-mobile">{COMPACT_NAMES[course.slug]}</span>
                 </button>
               );
             })}
@@ -128,13 +152,40 @@ export const Hero = ({
 
           <div className="blueprint-map-wrap">
             <div className="blueprint-map-meta">
-              <span className="blueprint-course-name">{activeCourse.title}</span>
-              <span className="blueprint-course-count">
-                {activeCourse.modules.length} modules &middot; {courseTopicCount} topics
-              </span>
+              <div className="blueprint-course-summary">
+                <span className="blueprint-course-name">{activeCourse.title}</span>
+                <span className="blueprint-course-count">
+                  {activeCourse.modules.length} modules &middot; {courseTopicCount} topics
+                </span>
+              </div>
+
+              <div className="blueprint-stepper" aria-label="Step through modules">
+                <button
+                  type="button"
+                  className="blueprint-step-btn"
+                  onClick={() => setActiveModuleIndex(selectedIdx - 1)}
+                  disabled={selectedIdx === 0}
+                  aria-label="Previous module"
+                >
+                  <ChevronLeftIcon size={16} aria-hidden="true" />
+                </button>
+                <span className="blueprint-step-readout">
+                  {String(selectedIdx + 1).padStart(2, '0')}/{String(activeCourse.modules.length).padStart(2, '0')}
+                </span>
+                <button
+                  type="button"
+                  className="blueprint-step-btn"
+                  onClick={() => setActiveModuleIndex(selectedIdx + 1)}
+                  disabled={selectedIdx === activeCourse.modules.length - 1}
+                  aria-label="Next module"
+                >
+                  <ChevronRightIcon size={16} aria-hidden="true" />
+                </button>
+              </div>
             </div>
 
             <div
+              ref={moduleStripRef}
               className="blueprint-module-strip"
               role="group"
               aria-label={`Select module in ${activeCourse.title} to preview`}
@@ -149,9 +200,7 @@ export const Hero = ({
                     title={`Module ${mod.moduleNumber}: ${mod.title}`}
                     className={`blueprint-mod-seg ${isModActive ? 'is-active' : ''}`}
                     style={{ flexGrow: mod.topics.length }}
-                    onClick={() =>
-                      setModuleIndexes((prev) => ({ ...prev, [activeCourse.slug]: idx }))
-                    }
+                    onClick={() => setActiveModuleIndex(idx)}
                   >
                     <span className="blueprint-seg-code">
                       {String(mod.moduleNumber).padStart(2, '0')}
