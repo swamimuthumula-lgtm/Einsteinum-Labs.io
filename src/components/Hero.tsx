@@ -1,73 +1,87 @@
+import { useState } from 'react';
+import { COURSES_DATA } from '../data/coursesData';
 import {
   ArrowRightIcon,
   DatabaseIcon,
   BrainIcon,
   CloudIcon,
+  TerminalIcon,
 } from './Icons';
 
 interface Props {
+  activeCourseSlug: string;
+  onSelectCourse: (courseSlug: string) => void;
   onExploreCourses: (courseSlug?: string) => void;
   onApplyNow: () => void;
 }
 
-export const Hero = ({ onExploreCourses, onApplyNow }: Props) => {
+const SHORT_NAMES: Record<string, string> = {
+  'data-analyst': 'Data Analyst',
+  'data-scientist': 'Data Scientist',
+  snowflake: 'Snowflake AI',
+};
+
+export const Hero = ({
+  activeCourseSlug,
+  onSelectCourse,
+  onExploreCourses,
+  onApplyNow,
+}: Props) => {
+  const [moduleIndexes, setModuleIndexes] = useState<Record<string, number>>({});
+
+  const totalModules = COURSES_DATA.reduce((sum, c) => sum + c.modules.length, 0);
+  const totalTopics = COURSES_DATA.reduce(
+    (sum, c) => sum + c.modules.reduce((mSum, m) => mSum + m.topics.length, 0),
+    0
+  );
+
+  const activeCourse =
+    COURSES_DATA.find((c) => c.slug === activeCourseSlug) || COURSES_DATA[0];
+  const selectedIdx = Math.min(
+    moduleIndexes[activeCourse.slug] ?? 0,
+    activeCourse.modules.length - 1
+  );
+  const activeModule = activeCourse.modules[selectedIdx];
+  const previewTopics = activeModule.topics.slice(0, 3);
+  const previewLabTopic =
+    activeModule.topics.find((t) => Boolean(t.handsOnLab)) ?? activeModule.topics[0];
+  const courseTopicCount = activeCourse.modules.reduce(
+    (sum, m) => sum + m.topics.length,
+    0
+  );
+
+  const renderTrackIcon = (slug: string) => {
+    switch (slug) {
+      case 'data-analyst':
+        return <DatabaseIcon size={16} aria-hidden="true" />;
+      case 'data-scientist':
+        return <BrainIcon size={16} aria-hidden="true" />;
+      case 'snowflake':
+        return <CloudIcon size={16} aria-hidden="true" />;
+      default:
+        return <DatabaseIcon size={16} aria-hidden="true" />;
+    }
+  };
+
   return (
     <section className="hero-section">
-      <div className="hero-ambient-layer" aria-hidden="true">
-        <span className="ambient-orb orb-one"></span>
-        <span className="ambient-orb orb-two"></span>
-        <span className="ambient-orb orb-three"></span>
-        <svg
-          className="hero-bg-graphic"
-          viewBox="0 0 1200 600"
-          fill="none"
-          preserveAspectRatio="xMidYMid slice"
-        >
-          <defs>
-            <linearGradient id="heroFlowLineA" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="var(--track-da-primary)" stopOpacity="0" />
-              <stop offset="45%" stopColor="var(--track-da-primary)" stopOpacity="0.32" />
-              <stop offset="100%" stopColor="var(--track-sf-primary)" stopOpacity="0" />
-            </linearGradient>
-            <linearGradient id="heroFlowLineB" x1="0%" y1="0%" x2="100%" y2="0%">
-              <stop offset="0%" stopColor="var(--track-ds-primary)" stopOpacity="0" />
-              <stop offset="55%" stopColor="var(--track-ds-primary)" stopOpacity="0.28" />
-              <stop offset="100%" stopColor="var(--track-da-primary)" stopOpacity="0" />
-            </linearGradient>
-          </defs>
-          <circle cx="940" cy="290" r="240" stroke="var(--border-strong)" strokeWidth="1" strokeDasharray="6 8" opacity="0.65" />
-          <circle cx="940" cy="290" r="165" stroke="var(--brand-primary)" strokeWidth="1" opacity="0.22" />
-          <circle cx="940" cy="290" r="325" stroke="var(--track-sf-primary)" strokeWidth="1" strokeDasharray="3 9" opacity="0.22" />
-          <path d="M-40 430 C 260 350, 480 490, 790 360 C 960 288, 1080 210, 1260 245" stroke="url(#heroFlowLineA)" strokeWidth="1.75" />
-          <path d="M-20 210 C 220 280, 490 120, 760 230 C 940 302, 1090 385, 1260 340" stroke="url(#heroFlowLineB)" strokeWidth="1.5" />
-          <circle cx="760" cy="230" r="4.5" fill="var(--track-ds-primary)" opacity="0.35" />
-          <circle cx="790" cy="360" r="5" fill="var(--track-da-primary)" opacity="0.38" />
-          <circle cx="1090" cy="336" r="4.5" fill="var(--track-sf-primary)" opacity="0.4" />
-        </svg>
-      </div>
       <div className="section-container hero-container">
         <div className="hero-copy">
-          <div className="hero-kicker">
-            <span className="kicker-dot" aria-hidden="true"></span>
-            <span>Career Training Programs</span>
-          </div>
-
           <h1 className="hero-headline">
-            Practical training in Data Analytics, Data Science, and Snowflake AI.
+            Read the full engineering syllabus before you enroll
           </h1>
 
           <p className="hero-subtext">
-            Inspect every module, topic, and hands-on project before enrolling. Compare all three
-            specializations side by side and submit your enquiry in under a minute.
+            Three career tracks—{totalModules} structured modules and {totalTopics} inspectable topics with hands-on labs—open for review on this page.
           </p>
 
           <div className="hero-actions-group">
             <button
               type="button"
               className="btn-hero-primary"
-              onClick={() => onExploreCourses()}
+              onClick={() => onExploreCourses(activeCourse.slug)}
             >
-              <span>Browse Courses</span>
+              <span>Inspect {SHORT_NAMES[activeCourse.slug]} syllabus</span>
               <ArrowRightIcon size={16} aria-hidden="true" />
             </button>
 
@@ -76,96 +90,132 @@ export const Hero = ({ onExploreCourses, onApplyNow }: Props) => {
               className="btn-hero-secondary"
               onClick={onApplyNow}
             >
-              <span>Submit Enquiry</span>
+              <span>Request batch schedule</span>
             </button>
           </div>
 
-          <div className="hero-metrics-bar">
-            <div className="hero-metric">
-              <strong>3</strong>
-              <span>Specialized Tracks</span>
+          <dl className="hero-facts-strip">
+            <div className="hero-fact-cell">
+              <dt>Curriculum scope</dt>
+              <dd>{COURSES_DATA.length} tracks &middot; {totalModules} modules &middot; {totalTopics} topics</dd>
             </div>
-            <div className="hero-metric-sep" aria-hidden="true"></div>
-            <div className="hero-metric">
-              <strong>24</strong>
-              <span>Structured Modules</span>
+            <div className="hero-fact-cell">
+              <dt>Delivery formats</dt>
+              <dd>Weekend cohorts, weekday fast-track, or 1:1 mentored</dd>
             </div>
-            <div className="hero-metric-sep" aria-hidden="true"></div>
-            <div className="hero-metric">
-              <strong>105</strong>
-              <span>Expandable Topics</span>
-            </div>
-          </div>
+          </dl>
         </div>
 
-        <div className="hero-directory-card">
-          <div className="directory-header">
-            <span className="directory-title">Course Directory</span>
-            <span className="directory-badge">3 Career Tracks</span>
+        <div className="hero-blueprint" aria-label="Interactive syllabus blueprint">
+          <div className="blueprint-track-bar" role="tablist" aria-label="Preview track curriculum">
+            {COURSES_DATA.map((course) => {
+              const isSelected = course.slug === activeCourse.slug;
+              return (
+                <button
+                  key={course.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isSelected}
+                  className={`blueprint-track-btn ${isSelected ? 'is-selected' : ''}`}
+                  onClick={() => onSelectCourse(course.slug)}
+                >
+                  {renderTrackIcon(course.slug)}
+                  <span>{SHORT_NAMES[course.slug]}</span>
+                </button>
+              );
+            })}
           </div>
 
-          <div className="hero-tracks-list">
-            <button
-              type="button"
-              className="directory-row"
-              onClick={() => onExploreCourses('data-analyst')}
-            >
-              <span className="directory-icon icon-blue">
-                <DatabaseIcon size={18} aria-hidden="true" />
+          <div className="blueprint-map-wrap">
+            <div className="blueprint-map-meta">
+              <span className="blueprint-course-name">{activeCourse.title}</span>
+              <span className="blueprint-course-count">
+                {activeCourse.modules.length} modules &middot; {courseTopicCount} topics
               </span>
-              <span className="directory-info">
-                <span className="directory-name">Data Analyst</span>
-                <span className="directory-tools">SQL, Power BI, Tableau, Python &amp; DAX</span>
-              </span>
-              <span className="directory-meta">
-                <span className="directory-duration">6 Modules &bull; 12 Wks</span>
-                <ArrowRightIcon size={15} className="directory-arrow" aria-hidden="true" />
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className="directory-row"
-              onClick={() => onExploreCourses('data-scientist')}
-            >
-              <span className="directory-icon icon-purple">
-                <BrainIcon size={18} aria-hidden="true" />
-              </span>
-              <span className="directory-info">
-                <span className="directory-name">Data Scientist &amp; AI</span>
-                <span className="directory-tools">PyTorch, ML, Transformers &amp; MLOps</span>
-              </span>
-              <span className="directory-meta">
-                <span className="directory-duration">6 Modules &bull; 16 Wks</span>
-                <ArrowRightIcon size={15} className="directory-arrow" aria-hidden="true" />
-              </span>
-            </button>
-
-            <button
-              type="button"
-              className="directory-row"
-              onClick={() => onExploreCourses('snowflake')}
-            >
-              <span className="directory-icon icon-cyan">
-                <CloudIcon size={18} aria-hidden="true" />
-              </span>
-              <span className="directory-info">
-                <span className="directory-name">Snowflake Data &amp; AI Engineering</span>
-                <span className="directory-tools">Snowpark, Cortex AI, RAG, Agents &amp; MCP</span>
-              </span>
-              <span className="directory-meta">
-                <span className="directory-duration">12 Modules &bull; 3 Projects</span>
-                <ArrowRightIcon size={15} className="directory-arrow" aria-hidden="true" />
-              </span>
-            </button>
-          </div>
-
-          <div className="directory-footer">
-            <div className="directory-trust-pills">
-              <span className="directory-trust-pill">Cohort Live Sessions</span>
-              <span className="directory-trust-pill">105 Inspectable Topics</span>
-              <span className="directory-trust-pill">Portfolio Capstones</span>
             </div>
+
+            <div
+              className="blueprint-module-strip"
+              role="group"
+              aria-label={`Select module in ${activeCourse.title} to preview`}
+            >
+              {activeCourse.modules.map((mod, idx) => {
+                const isModActive = idx === selectedIdx;
+                return (
+                  <button
+                    key={mod.id}
+                    type="button"
+                    aria-pressed={isModActive}
+                    title={`Module ${mod.moduleNumber}: ${mod.title}`}
+                    className={`blueprint-mod-seg ${isModActive ? 'is-active' : ''}`}
+                    style={{ flexGrow: mod.topics.length }}
+                    onClick={() =>
+                      setModuleIndexes((prev) => ({ ...prev, [activeCourse.slug]: idx }))
+                    }
+                  >
+                    <span className="blueprint-seg-code">
+                      {String(mod.moduleNumber).padStart(2, '0')}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+
+          <div className="blueprint-specimen-body">
+            <div className="specimen-module-row">
+              <span className="specimen-mod-num">
+                M{String(activeModule.moduleNumber).padStart(2, '0')}
+              </span>
+              <div className="specimen-mod-info">
+                <div className="specimen-mod-name">{activeModule.title}</div>
+                <div className="specimen-mod-sub">
+                  {activeModule.duration} &middot; {activeModule.topics.length} topics
+                </div>
+              </div>
+            </div>
+
+            <ol className="specimen-topics">
+              {previewTopics.map((topic, idx) => (
+                <li key={topic.id} className="specimen-topic-item">
+                  <span className="specimen-topic-code">
+                    {String(activeModule.moduleNumber).padStart(2, '0')}.{idx + 1}
+                  </span>
+                  <span className="specimen-topic-title">{topic.title}</span>
+                  <span className="specimen-topic-dur">{topic.duration}</span>
+                </li>
+              ))}
+            </ol>
+
+            {activeModule.topics.length > 3 && (
+              <div className="specimen-more-note">
+                +{activeModule.topics.length - 3} more topics in Module {String(activeModule.moduleNumber).padStart(2, '0')}
+              </div>
+            )}
+
+            {previewLabTopic?.handsOnLab && (
+              <div className="specimen-lab">
+                <div className="specimen-lab-head">
+                  <TerminalIcon size={14} aria-hidden="true" />
+                  <span>Hands-on lab deliverable</span>
+                </div>
+                <p className="specimen-lab-copy">{previewLabTopic.handsOnLab}</p>
+              </div>
+            )}
+          </div>
+
+          <div className="specimen-footer">
+            <span className="specimen-tools">
+              {activeCourse.tools.slice(0, 4).join(' · ')}
+            </span>
+            <button
+              type="button"
+              className="specimen-jump-btn"
+              onClick={() => onExploreCourses(activeCourse.slug)}
+            >
+              <span>Open full syllabus</span>
+              <ArrowRightIcon size={14} aria-hidden="true" />
+            </button>
           </div>
         </div>
       </div>

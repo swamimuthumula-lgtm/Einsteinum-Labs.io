@@ -7,14 +7,12 @@ export const COURSES_DATA: Course[] = [
     title: 'Data Analyst Career Track',
     tagline: 'Master SQL, Power BI, Python & Tableau to drive mission-critical business decisions with high-impact visualizations.',
     badge: 'Analytics Track',
-    duration: '12 Weeks (120+ Hourkljhgfdsas)',
+    duration: '12 Weeks (120+ Hours)',
     level: 'Beginner to Intermediate',
     colorScheme: {
       primary: 'var(--track-da-primary)',
       secondary: 'var(--track-da-text)',
-      gradient: 'linear-gradient(135deg, var(--track-da-primary) 0%, var(--track-da-text) 100%)',
       border: 'var(--track-da-border)',
-      bgGlow: 'var(--track-da-soft)',
       chipBg: 'var(--track-da-soft)',
       chipText: 'var(--track-da-text)',
     },
@@ -278,9 +276,7 @@ export const COURSES_DATA: Course[] = [
     colorScheme: {
       primary: 'var(--track-ds-primary)',
       secondary: 'var(--track-ds-text)',
-      gradient: 'linear-gradient(135deg, var(--track-ds-primary) 0%, var(--track-ds-text) 100%)',
       border: 'var(--track-ds-border)',
-      bgGlow: 'var(--track-ds-soft)',
       chipBg: 'var(--track-ds-soft)',
       chipText: 'var(--track-ds-text)',
     },
@@ -545,9 +541,7 @@ export const COURSES_DATA: Course[] = [
     colorScheme: {
       primary: 'var(--track-sf-primary)',
       secondary: 'var(--track-sf-text)',
-      gradient: 'linear-gradient(135deg, var(--track-sf-primary) 0%, var(--track-sf-text) 100%)',
       border: 'var(--track-sf-border)',
-      bgGlow: 'var(--track-sf-soft)',
       chipBg: 'var(--track-sf-soft)',
       chipText: 'var(--track-sf-text)',
     },
@@ -577,7 +571,7 @@ export const COURSES_DATA: Course[] = [
       {
         id: 'sf-m1',
         moduleNumber: 1,
-        partLabel: 'PART A / DATA ENGINEERING',
+        partLabel: 'Part A — Data Engineering',
         sectionGroup: 'Data Engineering Foundations',
         title: 'SQL and Python for Data Engineering',
         duration: 'Module 01 • 4 Topics',
@@ -638,7 +632,7 @@ export const COURSES_DATA: Course[] = [
       {
         id: 'sf-m2',
         moduleNumber: 2,
-        partLabel: 'PART A / DATA ENGINEERING',
+        partLabel: 'Part A — Data Engineering',
         sectionGroup: 'Data Engineering Foundations',
         title: 'Snowflake Architecture and Cloud Integration',
         duration: 'Module 02 • 4 Topics',
@@ -699,7 +693,7 @@ export const COURSES_DATA: Course[] = [
       {
         id: 'sf-m3',
         moduleNumber: 3,
-        partLabel: 'PART A / DATA ENGINEERING',
+        partLabel: 'Part A — Data Engineering',
         sectionGroup: 'Data Engineering Foundations',
         title: 'Advanced Data Engineering and Data Modeling',
         duration: 'Module 03 • 5 Topics',
@@ -772,7 +766,7 @@ export const COURSES_DATA: Course[] = [
       {
         id: 'sf-m4',
         moduleNumber: 4,
-        partLabel: 'PART A / DATA ENGINEERING',
+        partLabel: 'Part A — Data Engineering',
         sectionGroup: 'Data Engineering Foundations',
         title: 'Security, Governance and DataOps',
         duration: 'Module 04 • 4 Topics',
@@ -833,7 +827,7 @@ export const COURSES_DATA: Course[] = [
       {
         id: 'sf-m5',
         moduleNumber: 5,
-        partLabel: 'PART B / AI ENGINEERING',
+        partLabel: 'Part B — AI Engineering',
         sectionGroup: 'Machine Learning & Generative AI',
         title: 'Machine Learning and Snowflake ML',
         duration: 'Module 05 • 5 Topics',
@@ -906,7 +900,7 @@ export const COURSES_DATA: Course[] = [
       {
         id: 'sf-m6',
         moduleNumber: 6,
-        partLabel: 'PART B / AI ENGINEERING',
+        partLabel: 'Part B — AI Engineering',
         sectionGroup: 'Machine Learning & Generative AI',
         title: 'Generative AI and Snowflake Cortex AI',
         duration: 'Module 06 • 6 Topics',
@@ -991,7 +985,7 @@ export const COURSES_DATA: Course[] = [
       {
         id: 'sf-m7',
         moduleNumber: 7,
-        partLabel: 'PART B / AI ENGINEERING',
+        partLabel: 'Part B — AI Engineering',
         sectionGroup: 'Machine Learning & Generative AI',
         title: 'RAG and Cortex Search',
         duration: 'Module 07 • 5 Topics',
@@ -1064,7 +1058,7 @@ export const COURSES_DATA: Course[] = [
       {
         id: 'sf-m8',
         moduleNumber: 8,
-        partLabel: 'PART B / AI ENGINEERING',
+        partLabel: 'Part B — AI Engineering',
         sectionGroup: 'Machine Learning & Generative AI',
         title: 'Semantic Engineering and Cortex Analyst',
         duration: 'Module 08 • 6 Topics',
@@ -1149,7 +1143,7 @@ export const COURSES_DATA: Course[] = [
       {
         id: 'sf-m9',
         moduleNumber: 9,
-        partLabel: 'PART B / AI ENGINEERING (CONTINUED)',
+        partLabel: 'Part B — AI Engineering (Continued)',
         sectionGroup: 'Agentic AI, Development & Deployment',
         title: 'Agentic AI and Cortex Agents',
         duration: 'Module 09 • 6 Topics',
@@ -1234,7 +1228,7 @@ export const COURSES_DATA: Course[] = [
       {
         id: 'sf-m10',
         moduleNumber: 10,
-        partLabel: 'PART B / AI ENGINEERING (CONTINUED)',
+        partLabel: 'Part B — AI Engineering (Continued)',
         sectionGroup: 'Agentic AI, Development & Deployment',
         title: 'Model Context Protocol (MCP)',
         duration: 'Module 10 • 5 Topics',
@@ -1307,7 +1301,7 @@ export const COURSES_DATA: Course[] = [
       {
         id: 'sf-m11',
         moduleNumber: 11,
-        partLabel: 'PART B / AI ENGINEERING (CONTINUED)',
+        partLabel: 'Part B — AI Engineering (Continued)',
         sectionGroup: 'Agentic AI, Development & Deployment',
         title: 'AI Application Development and Deployment',
         duration: 'Module 11 • 5 Topics',
@@ -1380,7 +1374,7 @@ export const COURSES_DATA: Course[] = [
       {
         id: 'sf-m12',
         moduleNumber: 12,
-        partLabel: 'PART B / AI ENGINEERING (CONTINUED)',
+        partLabel: 'Part B — AI Engineering (Continued)',
         sectionGroup: 'Agentic AI, Development & Deployment',
         title: 'AI Evaluation, Guardrails and Observability',
         duration: 'Module 12 • 6 Topics',

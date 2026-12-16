@@ -2,9 +2,9 @@ import { useState, useRef } from 'react';
 import type { LeadApplication } from '../types';
 import {
   CheckCircleIcon,
+  CheckIcon,
   ShieldCheckIcon,
-  FileTextIcon,
-  ClockIcon,
+  ArrowRightIcon,
 } from './Icons';
 
 interface Props {
@@ -41,19 +41,19 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
 
   const validateField = (field: 'fullName' | 'email' | 'phone', value: string): string => {
     if (field === 'fullName') {
-      return value.trim() ? '' : 'Please enter your full name.';
+      return value.trim() ? '' : 'Please enter your full name';
     }
     if (field === 'email') {
-      if (!value.trim()) return 'Please provide your email address.';
+      if (!value.trim()) return 'Please provide your email address';
       return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value.trim())
         ? ''
-        : 'Please enter a valid email address.';
+        : 'Please enter a valid email address';
     }
     if (field === 'phone') {
-      if (!value.trim()) return 'Please provide your phone or WhatsApp number.';
+      if (!value.trim()) return 'Please provide your phone or WhatsApp number';
       return value.trim().replace(/\D/g, '').length >= 8
         ? ''
-        : 'Please enter a valid phone number (at least 8 digits).';
+        : 'Please enter a valid phone number (at least 8 digits)';
     }
     return '';
   };
@@ -183,44 +183,37 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
       <div className="section-container">
         <div className="lead-grid">
           <div className="lead-info-col">
-            <span className="section-kicker">Admissions &amp; Enquiries</span>
             <h2 className="lead-col-title">Request batch details or speak with an advisor</h2>
             <p className="lead-col-desc">
               Share your background and preferred program. You will receive an immediate confirmation reference
               and personalized batch options.
             </p>
 
-            <div className="lead-perks-list">
-              <div className="lead-perk-item">
-                <div className="perk-icon-wrap" aria-hidden="true">
-                  <CheckCircleIcon size={18} />
-                </div>
+            <ul className="lead-commitments-list">
+              <li className="lead-commitment-row">
+                <CheckIcon size={16} className="commitment-check" aria-hidden="true" />
                 <div>
-                  <h4 className="perk-title">Track Fit Review</h4>
-                  <p className="perk-text">Match your current experience to Data Analyst, Data Scientist, or Snowflake Data &amp; AI.</p>
+                  <h3 className="perk-title">Track fit review</h3>
+                  <p className="perk-text">Match your current experience to Data Analyst, Data Scientist, or Snowflake Data &amp; AI</p>
                 </div>
-              </div>
+              </li>
 
-              <div className="lead-perk-item">
-                <div className="perk-icon-wrap" aria-hidden="true">
-                  <FileTextIcon size={18} />
-                </div>
+              <li className="lead-commitment-row">
+                <CheckIcon size={16} className="commitment-check" aria-hidden="true" />
                 <div>
-                  <h4 className="perk-title">Transparent Syllabus</h4>
-                  <p className="perk-text">Every module, topic, and hands-on lab is open for review right on this page.</p>
+                  <h3 className="perk-title">Transparent syllabus</h3>
+                  <p className="perk-text">Every module, topic, and hands-on lab is open for review right on this page</p>
                 </div>
-              </div>
+              </li>
 
-              <div className="lead-perk-item">
-                <div className="perk-icon-wrap" aria-hidden="true">
-                  <ClockIcon size={18} />
-                </div>
+              <li className="lead-commitment-row">
+                <CheckIcon size={16} className="commitment-check" aria-hidden="true" />
                 <div>
-                  <h4 className="perk-title">Flexible Schedules</h4>
-                  <p className="perk-text">Choose weekend live cohorts, weekday evenings, or self-paced mentoring.</p>
+                  <h3 className="perk-title">Flexible schedules</h3>
+                  <p className="perk-text">Choose weekend live cohorts, weekday evenings, or self-paced mentoring</p>
                 </div>
-              </div>
-            </div>
+              </li>
+            </ul>
           </div>
 
           <div className="lead-form-col">
@@ -229,9 +222,12 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
                 <div className="success-icon-badge" aria-hidden="true">
                   <CheckCircleIcon size={32} />
                 </div>
-                <h3 className="success-headline">Enquiry Submitted</h3>
+                <h3 className="success-headline">Enquiry submitted</h3>
                 <p className="success-sub">
-                  Thank you, <strong>{submittedLead.fullName}</strong>. Your details have been recorded.
+                  Thank you, <strong>{submittedLead.fullName}</strong>.{' '}
+                  {GOOGLE_SCRIPT_URL
+                    ? 'Your enquiry has been dispatched for admissions review.'
+                    : 'Reference generated in local preview mode. Email admissions@einsteinumlabs.io directly if you need immediate follow-up.'}
                 </p>
 
                 <div className="ticket-id-strip">
@@ -279,8 +275,8 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
             ) : (
               <div className="lead-form-card">
                 <div className="form-card-header">
-                  <h3 className="form-title">Course Enquiry Form</h3>
-                  <p className="form-subtitle">Enter your contact details and choose the program you want to learn.</p>
+                  <h3 className="form-title">Course enquiry form</h3>
+                  <p className="form-subtitle">Enter your contact details and choose the program you want to learn</p>
                 </div>
 
                 <form onSubmit={handleSubmit} noValidate className="form-body">
@@ -292,9 +288,9 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
                       tabIndex={-1}
                       aria-labelledby="form-error-summary-title"
                     >
-                      <h4 id="form-error-summary-title" className="error-summary-title">
+                      <h3 id="form-error-summary-title" className="error-summary-title">
                         Please fix the highlighted fields:
-                      </h4>
+                      </h3>
                       <ul className="error-summary-list">
                         {errors.fullName && (
                           <li>
@@ -309,6 +305,11 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
                         {errors.phone && (
                           <li>
                             <a href="#phone">{errors.phone}</a>
+                          </li>
+                        )}
+                        {errors.courseSelected && (
+                          <li>
+                            <a href="#courseSelected">{errors.courseSelected}</a>
                           </li>
                         )}
                       </ul>
@@ -472,7 +473,7 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
                     <textarea
                       id="message"
                       rows={3}
-                      placeholder="Share your goals, questions, or preferred batch timing..."
+                      placeholder="Share your goals or preferred schedule"
                       value={formData.message}
                       onChange={(e) => setFormData({ ...formData, message: e.target.value })}
                       className="form-textarea"
@@ -493,10 +494,13 @@ export const LeadCaptureForm = ({ selectedCourseSlug = 'data-analyst', onCourseC
                     {isSubmitting ? (
                       <span className="submit-loading-state">
                         <span className="spinner-circle" aria-hidden="true"></span>
-                        Submitting...
+                        <span>Submitting</span>
                       </span>
                     ) : (
-                      <span>Submit Enquiry &rarr;</span>
+                      <>
+                        <span>Submit enquiry</span>
+                        <ArrowRightIcon size={15} aria-hidden="true" />
+                      </>
                     )}
                   </button>
 

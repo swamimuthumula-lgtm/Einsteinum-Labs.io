@@ -13,20 +13,19 @@ export const FAQSection = () => {
     <section id="faq" className="faq-section">
       <div className="section-container faq-container">
         <div className="section-header">
-          <span className="section-kicker">FAQ</span>
           <h2 className="section-title">Common questions</h2>
           <p className="section-subtitle">
             Quick answers about browsing modules, class formats, projects, and submitting your enquiry.
           </p>
         </div>
 
-        <div className="faq-accordion-list">
+        <div className="faq-ledger-list">
           {FAQS.map((faq, idx) => {
             const isOpen = openIdx === idx;
             const answerId = `faq-answer-${idx}`;
 
             return (
-              <div key={idx} className={`faq-card ${isOpen ? 'is-open' : ''}`}>
+              <div key={idx} className={`faq-ledger-row ${isOpen ? 'is-open' : ''}`}>
                 <button
                   type="button"
                   className="faq-question-row"
@@ -34,14 +33,9 @@ export const FAQSection = () => {
                   aria-expanded={isOpen}
                   aria-controls={answerId}
                 >
-                  <span className="faq-question-lead">
-                    <span className="faq-index-pill" aria-hidden="true">
-                      {String(idx + 1).padStart(2, '0')}
-                    </span>
-                    <span className="faq-question-text">{faq.question}</span>
-                  </span>
+                  <span className="faq-question-text">{faq.question}</span>
                   <span className="faq-icon-wrap" aria-hidden="true">
-                    {isOpen ? <ChevronUpIcon size={18} /> : <ChevronDownIcon size={18} />}
+                    {isOpen ? <ChevronUpIcon size={16} /> : <ChevronDownIcon size={16} />}
                   </span>
                 </button>
 

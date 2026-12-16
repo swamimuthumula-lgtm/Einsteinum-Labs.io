@@ -9,6 +9,8 @@ import {
   CheckCircleIcon,
   SearchIcon,
   LayersIcon,
+  XIcon,
+  ArrowRightIcon,
 } from './Icons';
 
 interface Props {
@@ -17,11 +19,16 @@ interface Props {
 }
 
 export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) => {
-  // Default all modules to collapsed/shrunk
-  const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
+  const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>(() => {
+    const firstId = course.modules[0]?.id;
+    return firstId ? { [firstId]: true } : {};
+  });
   const [expandedTopics, setExpandedTopics] = useState<Record<string, boolean>>({});
   const [searchQuery, setSearchQuery] = useState('');
+  const [partFilter, setPartFilter] = useState<'all' | 'part-a' | 'part-b'>('all');
   const deferredQuery = useDeferredValue(searchQuery);
+
+  const hasPartSplits = course.modules.some((m) => Boolean(m.partLabel));
 
   const toggleModule = (moduleId: string) => {
     setExpandedModules((prev) => ({
@@ -65,10 +72,18 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
   };
 
   const filteredModules = useMemo(() => {
-    if (!deferredQuery.trim()) return course.modules;
+    let baseModules = course.modules;
+    if (hasPartSplits && partFilter !== 'all') {
+      baseModules = baseModules.filter((m) => {
+        const label = (m.partLabel || '').toLowerCase();
+        return partFilter === 'part-a' ? label.includes('part a') : label.includes('part b');
+      });
+    }
+
+    if (!deferredQuery.trim()) return baseModules;
     const query = deferredQuery.toLowerCase().trim();
 
-    return course.modules
+    return baseModules
       .map((mod) => {
         const matchesModule =
           mod.title.toLowerCase().includes(query) ||
@@ -94,13 +109,13 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
         return null;
       })
       .filter(Boolean) as CourseModule[];
-  }, [course.modules, deferredQuery]);
+  }, [course.modules, deferredQuery, hasPartSplits, partFilter]);
 
   const totalTopics = course.modules.reduce((acc, m) => acc + m.topics.length, 0);
   const matchingTopicsCount = filteredModules.reduce((acc, m) => acc + m.topics.length, 0);
   const expandedModuleCount = course.modules.filter((m) => !!expandedModules[m.id]).length;
   const expandedTopicCount = Object.values(expandedTopics).filter(Boolean).length;
-  const isFiltering = searchQuery.trim().length > 0;
+  const isFiltering = searchQuery.trim().length > 0 || partFilter !== 'all';
 
   const isAllShrunk = expandedModuleCount === 0 && expandedTopicCount === 0;
   const isAllModulesOnly =
@@ -113,21 +128,20 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
     totalTopics > 0;
 
   const stateSummaryBadge = isAllShrunk
-    ? 'All modules collapsed'
+    ? 'All collapsed'
     : isAllDetailsExpanded
       ? 'All modules & labs open'
       : isAllModulesOnly
         ? 'All modules open'
-        : `${expandedModuleCount} of ${course.modules.length} modules open`;
+        : `${expandedModuleCount} of ${course.modules.length} open`;
 
   return (
     <div id="curriculum-breakdown" className="curriculum-container">
       <div className="curriculum-header">
         <div className="curriculum-title-wrap">
-          <span className="section-kicker">Course Syllabus</span>
-          <h3 className="curriculum-heading">Module-by-Module Topic Breakdown</h3>
+          <h3 className="curriculum-heading">Module-by-module syllabus</h3>
           <p className="curriculum-sub">
-            Click any module to expand its topics, or select a topic to inspect practical skills and hands-on labs.
+            Module 01 starts open. Select any module or topic to inspect its takeaways and hands-on lab.
           </p>
         </div>
 
@@ -137,7 +151,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
             <input
               type="text"
               aria-label={`Search topics in ${course.title}`}
-              placeholder="Search topics (SQL, Python, dbt, RAG)..."
+              placeholder="Search topics, tools, or labs"
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -157,7 +171,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
                 aria-label="Clear topic search"
                 title="Clear search"
               >
-                ✕
+                <XIcon size={14} aria-hidden="true" />
               </button>
             )}
           </div>
@@ -171,7 +185,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
               title="Open all modules to see every topic"
             >
               <ChevronDownIcon size={14} aria-hidden="true" />
-              <span>Expand All</span>
+              <span>Expand all</span>
             </button>
             <button
               type="button"
@@ -181,7 +195,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
               title="Open all modules and every topic's skills & lab exercise"
             >
               <LayersIcon size={14} aria-hidden="true" />
-              <span>Show All Labs</span>
+              <span>Show all labs</span>
             </button>
             <button
               type="button"
@@ -191,42 +205,75 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
               title="Collapse all modules back to a compact list"
             >
               <ChevronUpIcon size={14} aria-hidden="true" />
-              <span>Shrink All</span>
+              <span>Collapse</span>
             </button>
           </div>
         </div>
       </div>
 
+      {hasPartSplits && (
+        <div className="part-filter-bar" role="group" aria-label="Filter Snowflake modules by part">
+          <button
+            type="button"
+            aria-pressed={partFilter === 'all'}
+            className={`part-filter-btn ${partFilter === 'all' ? 'is-active' : ''}`}
+            onClick={() => setPartFilter('all')}
+          >
+            All 12 modules
+          </button>
+          <button
+            type="button"
+            aria-pressed={partFilter === 'part-a'}
+            className={`part-filter-btn ${partFilter === 'part-a' ? 'is-active' : ''}`}
+            onClick={() => setPartFilter('part-a')}
+          >
+            Part A: Data Engineering (40%)
+          </button>
+          <button
+            type="button"
+            aria-pressed={partFilter === 'part-b'}
+            className={`part-filter-btn ${partFilter === 'part-b' ? 'is-active' : ''}`}
+            onClick={() => setPartFilter('part-b')}
+          >
+            Part B: AI &amp; Agents (60%)
+          </button>
+        </div>
+      )}
+
       <div className="curriculum-status-bar" aria-live="polite">
         {isFiltering ? (
           <span className="status-item">
-            Found <strong>{filteredModules.length}</strong> modules ({matchingTopicsCount} topics) matching &ldquo;{searchQuery.trim()}&rdquo;
+            Showing <strong>{filteredModules.length}</strong> modules ({matchingTopicsCount} topics)
+            {searchQuery.trim() ? ` matching “${searchQuery.trim()}”` : ''}
           </span>
         ) : (
           <div className="status-metrics">
-            <span className="status-item"><strong>{course.modules.length}</strong> Modules</span>
-            <span className="status-separator" aria-hidden="true">&bull;</span>
-            <span className="status-item"><strong>{totalTopics}</strong> Topics</span>
-            <span className="status-separator" aria-hidden="true">&bull;</span>
+            <span className="status-item"><strong>{course.modules.length}</strong> modules</span>
+            <span className="status-separator" aria-hidden="true">&middot;</span>
+            <span className="status-item"><strong>{totalTopics}</strong> topics</span>
+            <span className="status-separator" aria-hidden="true">&middot;</span>
             <span className="status-item"><strong>{course.duration}</strong></span>
           </div>
         )}
         <span className={`status-state-pill ${isAllShrunk ? 'state-shrunk' : 'state-expanded'}`}>
           {stateSummaryBadge}
-          {expandedTopicCount > 0 && !isAllDetailsExpanded ? ` • ${expandedTopicCount} labs open` : ''}
+          {expandedTopicCount > 0 && !isAllDetailsExpanded ? ` · ${expandedTopicCount} labs open` : ''}
         </span>
       </div>
 
-      <div className="modules-accordion-list">
+      <div className="modules-ledger-list">
         {filteredModules.length === 0 ? (
           <div className="no-topics-found">
-            <p>No topics found for &ldquo;{searchQuery}&rdquo; in this course.</p>
+            <p>No topics matched your current filter in {course.title}.</p>
             <button
               type="button"
-              onClick={() => setSearchQuery('')}
+              onClick={() => {
+                setSearchQuery('');
+                setPartFilter('all');
+              }}
               className="reset-filter-btn"
             >
-              Show All Modules
+              Reset filters
             </button>
           </div>
         ) : (
@@ -250,12 +297,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
                   </div>
                 )}
 
-                <div
-                  className={`accordion-module-card ${isExpanded ? 'is-expanded' : 'is-collapsed'}`}
-                  style={{
-                    borderLeftColor: isExpanded ? course.colorScheme.primary : undefined,
-                  }}
-                >
+                <div className={`ledger-module-row ${isExpanded ? 'is-expanded' : ''}`}>
                   <button
                     type="button"
                     className="module-header-btn"
@@ -268,7 +310,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
                         className="module-number-pill"
                         style={{
                           backgroundColor: isExpanded ? course.colorScheme.primary : course.colorScheme.chipBg,
-                          color: isExpanded ? '#ffffff' : course.colorScheme.chipText,
+                          color: isExpanded ? 'var(--on-accent)' : course.colorScheme.chipText,
                         }}
                       >
                         {String(module.moduleNumber).padStart(2, '0')}
@@ -287,16 +329,12 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
                         </span>
                         <span className="meta-badge">
                           <BookOpenIcon size={13} aria-hidden="true" />
-                          {module.topics.length} Topics
+                          {module.topics.length} topics
                         </span>
                       </div>
 
-                      <span className={`module-state-pill ${isExpanded ? 'is-expanded-pill' : 'is-shrunk-pill'}`}>
-                        {isExpanded ? 'Open \u2022 Shrink' : 'Show topics'}
-                      </span>
-
                       <div className={`toggle-icon-wrap ${isExpanded ? 'rotated' : ''}`} aria-hidden="true">
-                        <ChevronDownIcon size={18} />
+                        <ChevronDownIcon size={16} />
                       </div>
                     </div>
                   </button>
@@ -309,7 +347,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
                             <TerminalIcon size={15} />
                           </div>
                           <div className="project-banner-content">
-                            <span className="project-banner-label">Module Project:</span>
+                            <span className="project-banner-label">Module project:</span>
                             <span className="project-banner-title">{module.projectHeadline}</span>
                           </div>
                         </div>
@@ -323,7 +361,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
                           return (
                             <div
                               key={topic.id}
-                              className={`topic-item-card ${isTopicExpanded ? 'is-topic-expanded' : ''}`}
+                              className={`topic-ledger-row ${isTopicExpanded ? 'is-topic-expanded' : ''}`}
                             >
                               <button
                                 type="button"
@@ -364,7 +402,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
                               {isTopicExpanded && (
                                 <div id={topicPanelId} className="topic-deep-details">
                                   <div className="takeaways-block">
-                                    <span className="takeaways-heading">Skills You Will Practice</span>
+                                    <span className="takeaways-heading">Skills you will practice</span>
                                     <ul className="takeaways-list">
                                       {topic.keyTakeaways.map((takeaway, kIdx) => (
                                         <li key={kIdx} className="takeaway-item">
@@ -376,10 +414,10 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
                                   </div>
 
                                   {topic.handsOnLab && (
-                                    <div className="topic-lab-card">
+                                    <div className="topic-lab-callout">
                                       <div className="lab-label">
                                         <TerminalIcon size={13} aria-hidden="true" />
-                                        <span>Hands-On Lab</span>
+                                        <span>Hands-on lab</span>
                                       </div>
                                       <div className="lab-desc">{topic.handsOnLab}</div>
                                     </div>
@@ -393,7 +431,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
 
                       <div className="module-footer-action">
                         <span className="footer-action-note">
-                          Want to learn this in {course.title}?
+                          Included in {course.title}
                         </span>
                         {onApplyForCourse && (
                           <button
@@ -401,7 +439,8 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
                             className="btn-enroll-module"
                             onClick={() => onApplyForCourse(course.slug)}
                           >
-                            Enquire about this course &rarr;
+                            <span>Enquire about this course</span>
+                            <ArrowRightIcon size={14} aria-hidden="true" />
                           </button>
                         )}
                       </div>

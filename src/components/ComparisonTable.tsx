@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ArrowRightIcon } from './Icons';
 
 interface Props {
   activeCourseSlug: string;
@@ -29,7 +30,7 @@ const TRACKS: TrackMeta[] = [
     shortName: 'Analyst',
     badge: 'Reports, SQL & Dashboards',
     headerClass: 'da-header',
-    actionLabel: 'Enquire: Analyst →',
+    actionLabel: 'Enquire: Analyst',
   },
   {
     slug: 'data-scientist',
@@ -37,7 +38,7 @@ const TRACKS: TrackMeta[] = [
     shortName: 'Scientist',
     badge: 'Machine Learning & AI',
     headerClass: 'ds-header',
-    actionLabel: 'Enquire: Scientist →',
+    actionLabel: 'Enquire: Scientist',
   },
   {
     slug: 'snowflake',
@@ -45,7 +46,7 @@ const TRACKS: TrackMeta[] = [
     shortName: 'Snowflake AI',
     badge: '40% Data Eng • 60% AI & Agents',
     headerClass: 'sf-header',
-    actionLabel: 'Enquire: Snowflake AI →',
+    actionLabel: 'Enquire: Snowflake AI',
   },
 ];
 
@@ -131,7 +132,6 @@ export const ComparisonTable = ({ activeCourseSlug, onSelectTrack }: Props) => {
     <section id="comparison" className="comparison-section">
       <div className="section-container">
         <div className="section-header">
-          <span className="section-kicker">Comparison</span>
           <h2 className="section-title">Compare all three tracks</h2>
           <p className="section-subtitle">
             Review the focus, tools covered, starting background, and target roles across each program.
@@ -186,7 +186,8 @@ export const ComparisonTable = ({ activeCourseSlug, onSelectTrack }: Props) => {
                         className={`btn-table-action ${isActive ? 'is-selected-btn' : ''}`}
                         onClick={() => onSelectTrack(track.slug)}
                       >
-                        {track.actionLabel}
+                        <span>{track.actionLabel}</span>
+                        <ArrowRightIcon size={14} aria-hidden="true" />
                       </button>
                     </td>
                   );
@@ -253,7 +254,8 @@ export const ComparisonTable = ({ activeCourseSlug, onSelectTrack }: Props) => {
                       className={`btn-table-action btn-mobile-full ${isActive ? 'is-selected-btn' : ''}`}
                       onClick={() => onSelectTrack(track.slug)}
                     >
-                      {track.actionLabel}
+                      <span>{track.actionLabel}</span>
+                      <ArrowRightIcon size={14} aria-hidden="true" />
                     </button>
                   </div>
                 </article>

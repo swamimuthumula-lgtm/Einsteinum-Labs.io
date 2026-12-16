@@ -5,11 +5,8 @@ import {
   DatabaseIcon,
   BrainIcon,
   CloudIcon,
-  ClockIcon,
   ArrowRightIcon,
   CheckIcon,
-  BookOpenIcon,
-  BriefcaseIcon,
   CheckCircleIcon,
 } from './Icons';
 
@@ -24,30 +21,31 @@ export const CoursesSection = ({
   selectedCourseSlug,
   onActiveCourseChange,
 }: Props) => {
-  const [localSlug, setLocalSlug] = useState<string>('data-analyst');
+  const [localSlug, setLocalSlug] = useState<string>('snowflake');
   const activeCourseSlug = selectedCourseSlug ?? localSlug;
-  const spotlightRef = useRef<HTMLDivElement>(null);
+  const workbenchMainRef = useRef<HTMLDivElement>(null);
 
   const handleSelectCourseCard = (slug: string) => {
     setLocalSlug(slug);
     onActiveCourseChange?.(slug);
-    if (window.innerWidth <= 1024 && spotlightRef.current) {
-      spotlightRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    if (window.innerWidth <= 1024 && workbenchMainRef.current) {
+      workbenchMainRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
     }
   };
 
-  const activeCourse = COURSES_DATA.find((c) => c.slug === activeCourseSlug) || COURSES_DATA[0];
+  const activeCourse =
+    COURSES_DATA.find((c) => c.slug === activeCourseSlug) || COURSES_DATA[0];
 
   const getCourseIcon = (slug: string) => {
     switch (slug) {
       case 'data-analyst':
-        return <DatabaseIcon size={20} aria-hidden="true" />;
+        return <DatabaseIcon size={16} aria-hidden="true" />;
       case 'data-scientist':
-        return <BrainIcon size={20} aria-hidden="true" />;
+        return <BrainIcon size={16} aria-hidden="true" />;
       case 'snowflake':
-        return <CloudIcon size={20} aria-hidden="true" />;
+        return <CloudIcon size={16} aria-hidden="true" />;
       default:
-        return <DatabaseIcon size={20} aria-hidden="true" />;
+        return <DatabaseIcon size={16} aria-hidden="true" />;
     }
   };
 
@@ -55,88 +53,64 @@ export const CoursesSection = ({
     <section id="courses-section" className="courses-section">
       <div className="section-container">
         <div className="section-header">
-          <span className="section-kicker">Programs</span>
-          <h2 className="section-title">Choose a specialization to inspect</h2>
+          <h2 className="section-title">Curriculum workbench</h2>
           <p className="section-subtitle">
-            Each program opens below with its complete tech stack, job outcomes, and expandable module-by-module topics.
+            Switch tracks on the left to inspect prerequisites, target job roles, every module, and hands-on lab deliverables.
           </p>
         </div>
 
-        <div className="course-tabs-grid" role="group" aria-label="Select a course">
-          {COURSES_DATA.map((course) => {
-            const isActive = course.slug === activeCourseSlug;
-            const totalTopics = course.modules.reduce((acc, m) => acc + m.topics.length, 0);
+        <div className="workbench-layout">
+          <aside className="workbench-sidebar" aria-label="Course selector and track dossier">
+            <div className="workbench-track-list" role="group" aria-label="Select a course">
+              {COURSES_DATA.map((course) => {
+                const isActive = course.slug === activeCourseSlug;
+                const totalTopics = course.modules.reduce((acc, m) => acc + m.topics.length, 0);
 
-            return (
-              <button
-                key={course.id}
-                type="button"
-                className={`course-card-tab ${isActive ? 'is-active-tab' : ''}`}
-                onClick={() => handleSelectCourseCard(course.slug)}
-                aria-pressed={isActive}
-                style={{
-                  borderColor: isActive ? course.colorScheme.primary : undefined,
-                  borderTopWidth: isActive ? '3px' : undefined,
-                  boxShadow: isActive ? `0 0 0 1px ${course.colorScheme.primary}, 0 10px 25px -8px rgba(15, 23, 42, 0.12)` : undefined,
-                }}
-              >
-                <span className="tab-top-row">
-                  <span
-                    className="tab-icon-box"
-                    style={{
-                      backgroundColor: course.colorScheme.chipBg,
-                      color: course.colorScheme.chipText,
-                    }}
+                return (
+                  <button
+                    key={course.id}
+                    type="button"
+                    className={`workbench-track-btn ${isActive ? 'is-active' : ''}`}
+                    onClick={() => handleSelectCourseCard(course.slug)}
+                    aria-pressed={isActive}
+                    style={
+                      isActive
+                        ? {
+                            backgroundColor: course.colorScheme.chipBg,
+                            borderColor: course.colorScheme.border,
+                          }
+                        : undefined
+                    }
                   >
-                    {getCourseIcon(course.slug)}
-                  </span>
-                  <span
-                    className="tab-badge-pill"
-                    style={{
-                      backgroundColor: course.colorScheme.chipBg,
-                      color: course.colorScheme.chipText,
-                    }}
-                  >
-                    {course.badge}
-                  </span>
-                </span>
-
-                <span className="tab-course-title">{course.title}</span>
-                <span className="tab-course-tagline">{course.tagline}</span>
-
-                <span className="tab-stats-strip">
-                  <span className="tab-stat-item">
-                    <BookOpenIcon size={14} aria-hidden="true" />
-                    <span>{course.modules.length} Modules &bull; {totalTopics} Topics</span>
-                  </span>
-                  <span className="tab-stat-item">
-                    <ClockIcon size={14} aria-hidden="true" />
-                    <span>{course.duration}</span>
-                  </span>
-                </span>
-
-                <span className="tab-selection-indicator">
-                  {isActive ? (
-                    <span className="indicator-active" style={{ color: course.colorScheme.chipText }}>
-                      <CheckIcon size={15} aria-hidden="true" /> Viewing syllabus below
+                    <span className="wb-track-row-top">
+                      <span
+                        className="wb-track-icon"
+                        style={{ color: course.colorScheme.chipText }}
+                      >
+                        {getCourseIcon(course.slug)}
+                      </span>
+                      <span className="wb-track-name">{course.title}</span>
+                      {isActive && (
+                        <CheckIcon
+                          size={15}
+                          className="wb-track-check"
+                          style={{ color: course.colorScheme.chipText }}
+                          aria-hidden="true"
+                        />
+                      )}
                     </span>
-                  ) : (
-                    <span className="indicator-inactive">
-                      View syllabus &rarr;
+                    <span className="wb-track-meta">
+                      {course.modules.length} modules &middot; {totalTopics} topics &middot; {course.duration}
                     </span>
-                  )}
-                </span>
-              </button>
-            );
-          })}
-        </div>
+                  </button>
+                );
+              })}
+            </div>
 
-        <div ref={spotlightRef} className="active-course-spotlight">
-          <div className="spotlight-header">
-            <div className="spotlight-left">
-              <div className="spotlight-badge-row">
+            <div className="workbench-dossier">
+              <div className="monograph-meta-line">
                 <span
-                  className="spotlight-pill"
+                  className="monograph-badge"
                   style={{
                     backgroundColor: activeCourse.colorScheme.chipBg,
                     color: activeCourse.colorScheme.chipText,
@@ -144,18 +118,17 @@ export const CoursesSection = ({
                 >
                   {activeCourse.badge}
                 </span>
-                <span className="spotlight-level-pill">
-                  {activeCourse.level}
-                </span>
+                <span className="monograph-level">{activeCourse.level}</span>
               </div>
-              <h3 className="spotlight-title">{activeCourse.title}</h3>
+
+              <h3 className="dossier-title">{activeCourse.title}</h3>
               {activeCourse.subtitle && (
-                <p className="spotlight-subtitle-text">{activeCourse.subtitle}</p>
+                <p className="dossier-subtitle">{activeCourse.subtitle}</p>
               )}
-              <p className="spotlight-overview">{activeCourse.overview}</p>
+              <p className="dossier-overview">{activeCourse.overview}</p>
 
               {activeCourse.compositionSplit && activeCourse.compositionSplit.length > 0 && (
-                <div className="composition-split-wrap" aria-label="Course Focus Split">
+                <div className="composition-split-wrap" aria-label="Course focus split">
                   <div className="composition-bar">
                     {activeCourse.compositionSplit.map((part, idx) => (
                       <div
@@ -177,8 +150,8 @@ export const CoursesSection = ({
                 </div>
               )}
 
-              <div className="spotlight-tools-wrap">
-                <span className="tools-label">Tools &amp; Stack Covered</span>
+              <div className="dossier-block">
+                <div className="dossier-block-label">Tools and stack</div>
                 <div className="tools-pills-list">
                   {activeCourse.tools.map((tool, idx) => (
                     <span key={idx} className="tool-pill">
@@ -187,11 +160,9 @@ export const CoursesSection = ({
                   ))}
                 </div>
               </div>
-            </div>
 
-            <div className="spotlight-right-card">
-              <div className="card-aside-panel">
-                <div className="aside-panel-title">Target Career Roles</div>
+              <div className="dossier-block">
+                <div className="dossier-block-label">Target career roles</div>
                 <ul className="career-roles-list">
                   {activeCourse.careerRoles.map((role, idx) => (
                     <li key={idx} className="career-role-item">
@@ -200,97 +171,95 @@ export const CoursesSection = ({
                     </li>
                   ))}
                 </ul>
+              </div>
 
-                <div className="spotlight-action-box">
-                  <button
-                    type="button"
-                    className="btn-apply-spotlight"
-                    onClick={() => onSelectCourseForApplication(activeCourse.slug)}
-                  >
-                    <span>Enquire About This Course</span>
-                    <ArrowRightIcon size={15} aria-hidden="true" />
-                  </button>
-                  <p className="prereq-note">Prerequisites: {activeCourse.prerequisites}</p>
-                </div>
+              <div className="dossier-cta-block">
+                <button
+                  type="button"
+                  className="btn-apply-spotlight"
+                  onClick={() => onSelectCourseForApplication(activeCourse.slug)}
+                >
+                  <span>Enquire about this track</span>
+                  <ArrowRightIcon size={15} aria-hidden="true" />
+                </button>
+                <p className="prereq-note">Prerequisites: {activeCourse.prerequisites}</p>
               </div>
             </div>
-          </div>
+          </aside>
 
-          <CourseCurriculumAccordion
-            key={activeCourse.id}
-            course={activeCourse}
-            onApplyForCourse={onSelectCourseForApplication}
-          />
+          <div ref={workbenchMainRef} className="workbench-main">
+            <CourseCurriculumAccordion
+              key={activeCourse.id}
+              course={activeCourse}
+              onApplyForCourse={onSelectCourseForApplication}
+            />
 
-          {activeCourse.projects && activeCourse.projects.length > 0 && (
-            <div className="applied-projects-block">
-              <div className="applied-block-header">
-                <span className="section-kicker">Applied Learning</span>
-                <h3 className="applied-heading">Three End-to-End Projects</h3>
-                <p className="applied-sub">
-                  Apply course concepts through practical business scenarios, from automated data foundations to deployed AI agents.
-                </p>
-              </div>
+            {activeCourse.projects && activeCourse.projects.length > 0 && (
+              <div className="applied-projects-block">
+                <div className="applied-block-header">
+                  <h3 className="applied-heading">Three end-to-end capstone projects</h3>
+                  <p className="applied-sub">
+                    Apply course concepts across realistic business scenarios, from automated data foundations to deployed AI agents.
+                  </p>
+                </div>
 
-              <div className="projects-grid">
-                {activeCourse.projects.map((proj) => (
-                  <div key={proj.id} className="project-milestone-card">
-                    <div className="project-card-top">
+                <div className="projects-ledger">
+                  {activeCourse.projects.map((proj) => (
+                    <article key={proj.id} className="project-ledger-col">
                       <span className="project-number-tag">{proj.number}</span>
-                      <BriefcaseIcon size={16} className="project-card-icon" aria-hidden="true" />
-                    </div>
-                    <h4 className="project-card-title">{proj.title}</h4>
-                    <p className="project-card-desc">{proj.description}</p>
-                    <div className="project-tech-stack">
-                      <span className="tech-stack-label">Technology stack</span>
-                      <div className="tech-stack-pills">
-                        {proj.techStack.map((tech, tIdx) => (
-                          <span key={tIdx} className="tech-pill-mini">
-                            {tech}
-                          </span>
-                        ))}
+                      <h4 className="project-card-title">{proj.title}</h4>
+                      <p className="project-card-desc">{proj.description}</p>
+                      <div className="project-tech-stack">
+                        <span className="tech-stack-label">Technology stack</span>
+                        <div className="tech-stack-pills">
+                          {proj.techStack.map((tech, tIdx) => (
+                            <span key={tIdx} className="tech-pill-mini">
+                              {tech}
+                            </span>
+                          ))}
+                        </div>
                       </div>
-                    </div>
-                  </div>
-                ))}
-              </div>
-
-              {(activeCourse.programHighlights || activeCourse.learningOutcomes) && (
-                <div className="highlights-outcomes-grid">
-                  {activeCourse.programHighlights && (
-                    <div className="highlights-panel">
-                      <h4 className="highlights-title">Program Highlights</h4>
-                      <ul className="highlights-list">
-                        {activeCourse.programHighlights.map((item, hIdx) => (
-                          <li key={hIdx} className="highlight-list-item">
-                            <CheckCircleIcon size={15} className="highlight-check-icon" aria-hidden="true" />
-                            <span>{item}</span>
-                          </li>
-                        ))}
-                      </ul>
-                    </div>
-                  )}
-
-                  {activeCourse.learningOutcomes && (
-                    <div className="outcomes-panel">
-                      <div>
-                        <h4 className="outcomes-title">Learning Outcomes</h4>
-                        <p className="outcomes-body">{activeCourse.learningOutcomes}</p>
-                      </div>
-                      <button
-                        type="button"
-                        className="btn-outcomes-enquire"
-                        onClick={() => onSelectCourseForApplication(activeCourse.slug)}
-                      >
-                        <span>Enquire About This Program</span>
-                        <ArrowRightIcon size={15} aria-hidden="true" />
-                      </button>
-                    </div>
-                  )}
+                    </article>
+                  ))}
                 </div>
-              )}
-            </div>
-          )}
+
+                {(activeCourse.programHighlights || activeCourse.learningOutcomes) && (
+                  <div className="highlights-outcomes-grid">
+                    {activeCourse.programHighlights && (
+                      <div className="highlights-panel">
+                        <h4 className="highlights-title">Program highlights</h4>
+                        <ul className="highlights-list">
+                          {activeCourse.programHighlights.map((item, hIdx) => (
+                            <li key={hIdx} className="highlight-list-item">
+                              <CheckCircleIcon size={15} className="highlight-check-icon" aria-hidden="true" />
+                              <span>{item}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {activeCourse.learningOutcomes && (
+                      <div className="outcomes-panel">
+                        <div>
+                          <h4 className="outcomes-title">Learning outcomes</h4>
+                          <p className="outcomes-body">{activeCourse.learningOutcomes}</p>
+                        </div>
+                        <button
+                          type="button"
+                          className="btn-outcomes-enquire"
+                          onClick={() => onSelectCourseForApplication(activeCourse.slug)}
+                        >
+                          <span>Enquire about this program</span>
+                          <ArrowRightIcon size={15} aria-hidden="true" />
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+            )}
+          </div>
         </div>
       </div>
     </section>

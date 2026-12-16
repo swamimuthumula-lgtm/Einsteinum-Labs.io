@@ -1,8 +1,21 @@
 import { useState, useEffect, useRef } from 'react';
-import { DatabaseIcon, ArrowRightIcon, CheckIcon, ChevronDownIcon } from './Icons';
+import {
+  DatabaseIcon,
+  ArrowRightIcon,
+  // CheckIcon,
+  // ChevronDownIcon,
+  // PaletteIcon,
+} from './Icons';
+import {
+  NAV_SECTIONS,
+  getPathForSectionId,
+  getSectionIdForPath,
+  updateBrowserPath,
+} from '../utils/routes';
 
 export type ThemeOption = '1' | '2' | '3';
 
+/* Theme switcher UI commented out — uncomment below alongside JSX blocks to re-enable
 const THEMES: {
   id: ThemeOption;
   label: string;
@@ -11,51 +24,31 @@ const THEMES: {
   bgSwatch: string;
   accentSwatch: string;
 }[] = [
-  {
-    id: '1',
-    label: 'Slate',
-    subtitle: 'Sapphire & Crisp Blue',
-    title: 'Slate & Sapphire Theme',
-    bgSwatch: '#DCE7FA',
-    accentSwatch: '#1D4ED8',
-  },
-  {
-    id: '2',
-    label: 'Sand',
-    subtitle: 'Warm Sand & Emerald',
-    title: 'Warm Sand & Emerald Theme',
-    bgSwatch: '#EDE9DE',
-    accentSwatch: '#0F5132',
-  },
-  {
-    id: '3',
-    label: 'Indigo',
-    subtitle: 'Lavender & Indigo',
-    title: 'Lavender & Indigo Theme',
-    bgSwatch: '#DCDCF2',
-    accentSwatch: '#4338CA',
-  },
-];
-
-const PaletteSvg = () => (
-  <svg
-    width="16"
-    height="16"
-    viewBox="0 0 24 24"
-    fill="none"
-    stroke="currentColor"
-    strokeWidth="2"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden="true"
-  >
-    <circle cx="13.5" cy="6.5" r=".6" fill="currentColor" />
-    <circle cx="17.5" cy="10.5" r=".6" fill="currentColor" />
-    <circle cx="8.5" cy="7.5" r=".6" fill="currentColor" />
-    <circle cx="6.5" cy="12.5" r=".6" fill="currentColor" />
-    <path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z" />
-  </svg>
-);
+    {
+      id: '1',
+      label: 'Cobalt',
+      subtitle: 'Prussian navy & vellum',
+      title: 'Deep Cobalt Press theme',
+      bgSwatch: '#0F2557',
+      accentSwatch: '#F59E0B',
+    },
+    {
+      id: '2',
+      label: 'Obsidian',
+      subtitle: 'Midnight lab & sky',
+      title: 'Obsidian Dark & Sky theme',
+      bgSwatch: '#090D16',
+      accentSwatch: '#38BDF8',
+    },
+    {
+      id: '3',
+      label: 'Pine',
+      subtitle: 'Forest press & linen',
+      title: 'Pine & Warm Linen theme',
+      bgSwatch: '#0D3B2E',
+      accentSwatch: '#F59E0B',
+    },
+  ];
 
 interface ThemePillsProps {
   activeTheme: ThemeOption;
@@ -94,30 +87,36 @@ const ThemePills = ({ activeTheme, onSelect, ariaLabel }: ThemePillsProps) => (
     </div>
   </div>
 );
-
-const NAV_SECTIONS = [
-  { id: 'courses-section', label: 'Courses' },
-  { id: 'curriculum-breakdown', label: 'Syllabus' },
-  { id: 'comparison', label: 'Compare' },
-  { id: 'faq', label: 'FAQ' },
-] as const;
+*/
 
 interface Props {
   theme: ThemeOption;
   onThemeChange: (theme: ThemeOption) => void;
+  onNavigate: (sectionId: string | null) => void;
   onEnrollClick: () => void;
 }
 
-export const Navbar = ({ theme, onThemeChange, onEnrollClick }: Props) => {
+export const Navbar = ({ onNavigate, onEnrollClick }: Props) => {
   const [scrolled, setScrolled] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
-  const [themeMenuOpen, setThemeMenuOpen] = useState(false);
-  const [activeSection, setActiveSection] = useState<string>('courses-section');
-  const dropdownRef = useRef<HTMLDivElement>(null);
-  const triggerRef = useRef<HTMLButtonElement>(null);
+  // const [themeMenuOpen, setThemeMenuOpen] = useState(false);
+  const [activeSection, setActiveSection] = useState<string>(() => {
+    return getSectionIdForPath(window.location.pathname) ?? '';
+  });
+  // const dropdownRef = useRef<HTMLDivElement>(null);
+  // const triggerRef = useRef<HTMLButtonElement>(null);
+  const manualLockUntilRef = useRef<number>(0);
 
-  const activeThemeMeta = THEMES.find((t) => t.id === theme) ?? THEMES[0];
+  // const activeThemeMeta = THEMES.find((t) => t.id === theme) ?? THEMES[0];
 
+  const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, sectionId: string | null) => {
+    e.preventDefault();
+    setActiveSection(sectionId ?? '');
+    manualLockUntilRef.current = Date.now() + 750;
+    onNavigate(sectionId);
+  };
+
+  /*
   useEffect(() => {
     if (!themeMenuOpen) return;
 
@@ -141,43 +140,74 @@ export const Navbar = ({ theme, onThemeChange, onEnrollClick }: Props) => {
       document.removeEventListener('keydown', handleKeyDown);
     };
   }, [themeMenuOpen]);
+  */
 
   useEffect(() => {
-    const handleScroll = () => {
-      setScrolled(window.scrollY > 12);
+    const handleProgrammaticNavigate = (event: Event) => {
+      const sectionId = (event as CustomEvent<string>).detail ?? '';
+      setActiveSection(sectionId);
+      manualLockUntilRef.current = Date.now() + 750;
     };
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
-  }, []);
 
-  useEffect(() => {
-    const elements = NAV_SECTIONS.map((s) => document.getElementById(s.id)).filter(
-      (el): el is HTMLElement => el !== null
-    );
-    if (elements.length === 0) return;
+    const SPY_SECTIONS = [
+      ...NAV_SECTIONS,
+      { id: 'apply-section', path: '/enquire', label: 'Enquire' },
+    ];
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries
-          .filter((entry) => entry.isIntersecting)
-          .sort((a, b) => b.intersectionRatio - a.intersectionRatio);
-        if (visible.length > 0) {
-          setActiveSection(visible[0].target.id);
+    const updateActiveFromScroll = (syncUrl = true) => {
+      setScrolled(window.scrollY > 12);
+
+      if (Date.now() < manualLockUntilRef.current) {
+        return;
+      }
+
+      const activationLine = 150;
+      const reachedBottom =
+        window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 24;
+
+      if (reachedBottom) {
+        const lastSection = NAV_SECTIONS[NAV_SECTIONS.length - 1];
+        setActiveSection(lastSection.id);
+        if (syncUrl) {
+          updateBrowserPath(lastSection.path, true);
         }
-      },
-      { rootMargin: '-25% 0px -55% 0px', threshold: [0.1, 0.4] }
-    );
+        return;
+      }
 
-    elements.forEach((el) => observer.observe(el));
-    return () => observer.disconnect();
+      let current = '';
+      for (const section of SPY_SECTIONS) {
+        const el = document.getElementById(section.id);
+        if (!el) continue;
+        const rect = el.getBoundingClientRect();
+        if (rect.top <= activationLine) {
+          current = section.id;
+        }
+      }
+      setActiveSection(current);
+      if (syncUrl) {
+        updateBrowserPath(getPathForSectionId(current), true);
+      }
+    };
+
+    const handleScrollOrResize = () => updateActiveFromScroll(true);
+
+    updateActiveFromScroll(false);
+    window.addEventListener('app:navigate', handleProgrammaticNavigate);
+    window.addEventListener('scroll', handleScrollOrResize, { passive: true });
+    window.addEventListener('resize', handleScrollOrResize, { passive: true });
+    return () => {
+      window.removeEventListener('app:navigate', handleProgrammaticNavigate);
+      window.removeEventListener('scroll', handleScrollOrResize);
+      window.removeEventListener('resize', handleScrollOrResize);
+    };
   }, []);
 
   return (
     <header className={`navbar-header ${scrolled ? 'is-scrolled' : ''}`}>
       <div className="navbar-container">
-        <a href="#" className="brand-logo">
+        <a href="/" className="brand-logo" onClick={(e) => handleNavClick(e, null)}>
           <div className="logo-icon-box">
-            <DatabaseIcon size={18} className="logo-icon" aria-hidden="true" />
+            <DatabaseIcon size={16} className="logo-icon" aria-hidden="true" />
           </div>
           <div className="logo-text-box">
             <span className="brand-name">EinsteinumLabs.io</span>
@@ -190,9 +220,10 @@ export const Navbar = ({ theme, onThemeChange, onEnrollClick }: Props) => {
             return (
               <a
                 key={section.id}
-                href={`#${section.id}`}
+                href={section.path}
                 aria-current={isActive ? 'location' : undefined}
                 className={`nav-link ${isActive ? 'is-active-nav' : ''}`}
+                onClick={(e) => handleNavClick(e, section.id)}
               >
                 {section.label}
               </a>
@@ -201,6 +232,7 @@ export const Navbar = ({ theme, onThemeChange, onEnrollClick }: Props) => {
         </nav>
 
         <div className="navbar-actions">
+          {/* Theme switch button commented out
           <div className="theme-dropdown-wrap" ref={dropdownRef}>
             <button
               ref={triggerRef}
@@ -212,7 +244,7 @@ export const Navbar = ({ theme, onThemeChange, onEnrollClick }: Props) => {
               aria-label={`Change color theme (current: ${activeThemeMeta.label})`}
               title={`Appearance: ${activeThemeMeta.title}`}
             >
-              <PaletteSvg />
+              <PaletteIcon size={16} aria-hidden="true" />
               <span
                 className="theme-swatch-dual"
                 style={{ backgroundColor: activeThemeMeta.bgSwatch }}
@@ -223,7 +255,7 @@ export const Navbar = ({ theme, onThemeChange, onEnrollClick }: Props) => {
                   style={{ backgroundColor: activeThemeMeta.accentSwatch }}
                 />
               </span>
-              <ChevronDownIcon size={12} className="theme-trigger-chevron" aria-hidden="true" />
+              <ChevronDownIcon size={14} className="theme-trigger-chevron" aria-hidden="true" />
             </button>
 
             {themeMenuOpen && (
@@ -232,7 +264,7 @@ export const Navbar = ({ theme, onThemeChange, onEnrollClick }: Props) => {
                 role="menu"
                 aria-label="Choose appearance palette"
               >
-                <div className="theme-popover-header">Appearance Theme</div>
+                <div className="theme-popover-header">Appearance theme</div>
                 <div className="theme-popover-list">
                   {THEMES.map((item) => {
                     const isActive = theme === item.id;
@@ -263,7 +295,7 @@ export const Navbar = ({ theme, onThemeChange, onEnrollClick }: Props) => {
                           <span className="theme-popover-sub">{item.subtitle}</span>
                         </span>
                         {isActive && (
-                          <CheckIcon size={15} className="theme-popover-check" aria-hidden="true" />
+                          <CheckIcon size={16} className="theme-popover-check" aria-hidden="true" />
                         )}
                       </button>
                     );
@@ -272,13 +304,14 @@ export const Navbar = ({ theme, onThemeChange, onEnrollClick }: Props) => {
               </div>
             )}
           </div>
+          */}
 
           <button
             type="button"
             className="btn-nav-primary"
             onClick={onEnrollClick}
           >
-            <span>Enquire Now</span>
+            <span>Enquire now</span>
             <ArrowRightIcon size={14} aria-hidden="true" />
           </button>
 
@@ -298,22 +331,27 @@ export const Navbar = ({ theme, onThemeChange, onEnrollClick }: Props) => {
 
       {mobileMenuOpen && (
         <div className="mobile-menu-drawer">
+          {/* Mobile theme switcher commented out
           <div className="mobile-theme-row">
-            <span className="mobile-theme-label">Palette</span>
+            <span className="mobile-theme-label">Theme</span>
             <ThemePills
               activeTheme={theme}
               onSelect={onThemeChange}
               ariaLabel="Mobile color theme switcher"
             />
           </div>
+          */}
 
           {NAV_SECTIONS.map((section) => (
             <a
               key={section.id}
-              href={`#${section.id}`}
+              href={section.path}
               aria-current={activeSection === section.id ? 'location' : undefined}
               className={`mobile-link ${activeSection === section.id ? 'is-active-nav' : ''}`}
-              onClick={() => setMobileMenuOpen(false)}
+              onClick={(e) => {
+                handleNavClick(e, section.id);
+                setMobileMenuOpen(false);
+              }}
             >
               {section.label}
             </a>
@@ -328,7 +366,8 @@ export const Navbar = ({ theme, onThemeChange, onEnrollClick }: Props) => {
                 onEnrollClick();
               }}
             >
-              Enquire Now &rarr;
+              <span>Enquire now</span>
+              <ArrowRightIcon size={14} aria-hidden="true" />
             </button>
           </div>
         </div>

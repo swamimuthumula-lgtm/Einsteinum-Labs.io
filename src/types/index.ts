@@ -46,9 +46,7 @@ export interface Course {
   colorScheme: {
     primary: string;
     secondary: string;
-    gradient: string;
     border: string;
-    bgGlow: string;
     chipBg: string;
     chipText: string;
   };
