@@ -37,31 +37,24 @@ function getInitialTrack(): string {
 }
 
 export function App() {
-  const [theme, setTheme] = useState<ThemeOption>(() => {
-    try {
-      const saved = localStorage.getItem('einsteinumlabs_theme');
-      if (saved === '1' || saved === '2' || saved === '3') return saved;
-    } catch {
-      // ignore storage errors
-    }
-    return '1';
-  });
+  // The product intentionally ships with one light theme for a consistent experience.
+  const [theme] = useState<ThemeOption>('1');
 
   const [activeCourseTab, setActiveCourseTab] = useState<string>(getInitialTrack);
   const [selectedCourseForForm, setSelectedCourseForForm] = useState<string>(getInitialTrack);
 
   useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
+    document.documentElement.setAttribute('data-theme', '1');
     const metaTheme = document.querySelector('meta[name="theme-color"]');
     if (metaTheme) {
-      metaTheme.setAttribute('content', THEME_META_COLORS[theme]);
+      metaTheme.setAttribute('content', THEME_META_COLORS['1']);
     }
     try {
-      localStorage.setItem('einsteinumlabs_theme', theme);
+      localStorage.setItem('einsteinumlabs_theme', '1');
     } catch {
       // ignore storage errors
     }
-  }, [theme]);
+  }, []);
 
   useEffect(() => {
     try {
@@ -132,7 +125,6 @@ export function App() {
 
       <Navbar
         theme={theme}
-        onThemeChange={setTheme}
         onNavigate={navigateToSection}
         onEnrollClick={() => navigateToSection('apply-section')}
       />

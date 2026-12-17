@@ -91,7 +91,6 @@ const ThemePills = ({ activeTheme, onSelect, ariaLabel }: ThemePillsProps) => (
 
 interface Props {
   theme: ThemeOption;
-  onThemeChange: (theme: ThemeOption) => void;
   onNavigate: (sectionId: string | null) => void;
   onEnrollClick: () => void;
 }

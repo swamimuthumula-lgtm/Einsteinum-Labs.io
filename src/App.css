@@ -3064,6 +3064,47 @@ button.faq-question-row {
   .btn-hero-primary, .btn-hero-secondary, .curriculum-roadmap-stage-button { transition: none; }
 }
 
+/* Mobile density pass */
+@media (max-width: 768px) {
+  .hero-section { padding: 42px 0 44px; }
+  .hero-headline { max-width: 18ch; font-size: clamp(38px, 9.5vw, 50px); line-height: 1; letter-spacing: -.05em; margin-bottom: 16px; }
+  .hero-subtext { max-width: 42ch; margin-bottom: 20px; font-size: 15px; line-height: 1.45; }
+  .hero-eyebrow { margin-bottom: 16px; font-size: 10px; }
+  .hero-actions-group { gap: 9px; margin-bottom: 24px; }
+  .btn-hero-primary, .btn-hero-secondary { height: 44px; padding: 0 17px; font-size: 13px; }
+  .hero-proof-row { padding-top: 16px; gap: 12px; }
+  .hero-proof-item strong { font-size: 19px; }
+  .hero-proof-item span { font-size: 9px; }
+  .hero-note { margin-top: 10px; font-size: 11px; }
+  .curriculum-roadmap-grid { grid-template-columns: 1fr; gap: 0; }
+  .curriculum-roadmap-stage { min-height: 0; padding: 0 0 18px; }
+  .curriculum-roadmap-stage + .curriculum-roadmap-stage { padding-top: 18px; border-top: 1px solid var(--border-subtle); }
+  .curriculum-roadmap-stage:not(:last-child)::after { display: none; }
+}
+
+@media (max-width: 560px) {
+  .hero-actions-group { flex-direction: column; align-items: stretch; }
+  .btn-hero-primary, .btn-hero-secondary { width: 100%; justify-content: center; }
+  .hero-proof-row { gap: 8px; }
+  .hero-proof-item span { font-size: 8px; letter-spacing: 0; }
+  .curriculum-roadmap { margin: 20px 0 28px; padding: 18px 16px 20px; }
+  .curriculum-roadmap-header { margin-bottom: 22px; }
+  .curriculum-roadmap-header h3 { font-size: 23px; }
+  .curriculum-roadmap-meta { font-size: 11px; white-space: normal; }
+
+  .topic-ledger-row { padding: 18px 0; }
+  button.topic-item-header { display: grid; grid-template-columns: 1fr; gap: 10px; margin-bottom: 10px; }
+  .topic-title-row { align-items: flex-start; gap: 9px; }
+  .topic-index-badge { padding-top: 2px; font-size: 11px; }
+  .topic-title { font-size: 15px; line-height: 1.28; }
+  .topic-meta-row { justify-content: space-between; width: 100%; padding-left: 27px; gap: 8px; }
+  .topic-duration-tag, .topic-expand-indicator { font-size: 11px; }
+  .topic-summary-wrap { margin-left: 27px; padding: 10px 12px 11px; border-left: 2px solid var(--brand-primary-border); border-radius: 0 8px 8px 0; background: var(--brand-primary-soft); }
+  .topic-summary-label { display: block; margin-bottom: 4px; color: var(--brand-primary); font: 700 10px var(--font-mono); letter-spacing: .06em; text-transform: uppercase; }
+  .topic-summary { font-size: 13px; line-height: 1.5; color: var(--text-secondary); }
+  .topic-deep-details { margin-left: 27px; }
+}
+
 /* Centered hero direction */
 .hero-container { display: block; }
 .hero-copy { max-width: 920px; margin: 0 auto; text-align: center; }

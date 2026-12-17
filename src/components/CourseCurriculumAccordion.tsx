@@ -397,7 +397,10 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
                                 </span>
                               </button>
 
-                              <p className="topic-summary">{topic.summary}</p>
+                              <div className="topic-summary-wrap">
+                                <span className="topic-summary-label">In this topic</span>
+                                <p className="topic-summary">{topic.summary}</p>
+                              </div>
 
                               {isTopicExpanded && (
                                 <div id={topicPanelId} className="topic-deep-details">
