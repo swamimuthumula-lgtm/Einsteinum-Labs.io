@@ -1695,6 +1695,21 @@ button.topic-item-header {
   max-width: 72ch;
 }
 
+.topic-summary-wrap {
+  margin: 8px 0 2px 34px;
+  padding: 0 0 0 14px;
+  border-left: 2px solid var(--brand-primary-border);
+}
+
+.topic-summary-label {
+  display: block;
+  margin-bottom: 3px;
+  color: var(--brand-primary);
+  font: 700 10px var(--font-mono);
+  letter-spacing: .06em;
+  text-transform: uppercase;
+}
+
 .topic-deep-details {
   margin-top: 12px;
   padding-top: 12px;
