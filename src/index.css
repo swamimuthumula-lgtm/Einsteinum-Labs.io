@@ -13,23 +13,27 @@
   --duration-base: 240ms;
   --duration-layout: 320ms;
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --motion-fast: 180ms;
+  --motion-base: 320ms;
+  --motion-slow: 700ms;
 
   /* Theme 1: Cobalt Press (Committed Hero + Warm Archival Paper) */
-  --bg-hero: #0B1F4B;
-  --bg-hero-elevated: #122B64;
-  --bg-hero-deep: #071536;
+  --bg-hero: #0B1730;
+  --bg-hero-elevated: #132846;
+  --bg-hero-deep: #071125;
   --border-hero: rgba(248, 250, 252, 0.16);
   --border-hero-strong: rgba(248, 250, 252, 0.30);
   --text-hero: #F8FAFC;
-  --text-hero-muted: #C6D3EC;
-  --accent-hero: #F59E0B;
-  --accent-hero-hover: #FBBF24;
-  --on-accent-hero: #08132B;
+  --text-hero-muted: #B9C8DE;
+  --accent-hero: #72D2DF;
+  --accent-hero-hover: #A5E8EF;
+  --on-accent-hero: #06202A;
 
-  --bg-page: #F7F5EF;
-  --bg-band-alt: #EDE9DF;
+  --bg-page: #F4F7FB;
+  --bg-band-alt: #E8EEF6;
   --bg-surface: #FFFFFF;
-  --bg-subtle: #E3DDD0;
+  --bg-subtle: #DCE5F0;
   --bg-nav: #0B1F4B;
   --border-nav: rgba(248, 250, 252, 0.14);
   --text-nav: #F8FAFC;
@@ -41,10 +45,10 @@
   --text-secondary: #344054;
   --text-muted: #596578;
 
-  --brand-primary: #163C8C;
-  --brand-primary-hover: #0B1F4B;
-  --brand-primary-soft: #E5ECFB;
-  --brand-primary-border: rgba(22, 60, 140, 0.28);
+  --brand-primary: #1B4D8F;
+  --brand-primary-hover: #123663;
+  --brand-primary-soft: #E5F1F8;
+  --brand-primary-border: rgba(27, 77, 143, 0.28);
   --on-accent: #FFFFFF;
 
   --bg-footer: #081229;
@@ -63,10 +67,10 @@
   --track-ds-border: rgba(109, 40, 217, 0.28);
   --track-ds-text: #531CB3;
 
-  --track-sf-primary: #0E7490;
-  --track-sf-soft: #E2F6FA;
-  --track-sf-border: rgba(14, 116, 144, 0.28);
-  --track-sf-text: #0B5C73;
+  --track-sf-primary: #147A87;
+  --track-sf-soft: #E1F5F7;
+  --track-sf-border: rgba(20, 122, 135, 0.28);
+  --track-sf-text: #0F6570;
 
   /* Status tokens */
   --success: #15803D;
@@ -156,16 +160,16 @@
   color-scheme: light;
 
   /* Theme 3: Pine Monograph (Warm Forest & Linen) */
-  --bg-hero: #0C3529;
-  --bg-hero-elevated: #134839;
-  --bg-hero-deep: #07231B;
+  --bg-hero: #12352F;
+  --bg-hero-elevated: #1B4B43;
+  --bg-hero-deep: #09251F;
   --border-hero: rgba(252, 249, 242, 0.18);
   --border-hero-strong: rgba(252, 249, 242, 0.32);
   --text-hero: #FCF9F2;
   --text-hero-muted: #CBE0D7;
-  --accent-hero: #F59E0B;
-  --accent-hero-hover: #FBBF24;
-  --on-accent-hero: #0B261E;
+  --accent-hero: #8ED8C6;
+  --accent-hero-hover: #B7EBDD;
+  --on-accent-hero: #09251F;
 
   --bg-page: #F4EDE0;
   --bg-band-alt: #EAE0CE;
@@ -182,10 +186,10 @@
   --text-secondary: #394A3E;
   --text-muted: #56665B;
 
-  --brand-primary: #0D5C46;
-  --brand-primary-hover: #084031;
-  --brand-primary-soft: #D9EFE6;
-  --brand-primary-border: rgba(13, 92, 70, 0.30);
+  --brand-primary: #176B59;
+  --brand-primary-hover: #0D4A3D;
+  --brand-primary-soft: #DDF3EC;
+  --brand-primary-border: rgba(23, 107, 89, 0.30);
   --on-accent: #FCF9F2;
 
   --bg-footer: #072119;

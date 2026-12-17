@@ -1,6 +1,7 @@
-import { useState, useRef } from 'react';
+import { useState } from 'react';
 import { COURSES_DATA } from '../data/coursesData';
 import { CourseCurriculumAccordion } from './CourseCurriculumAccordion';
+import { CurriculumRoadmap } from './CurriculumRoadmap';
 import {
   DatabaseIcon,
   BrainIcon,
@@ -8,6 +9,8 @@ import {
   ArrowRightIcon,
   CheckIcon,
   CheckCircleIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
 } from './Icons';
 
 interface Props {
@@ -22,15 +25,12 @@ export const CoursesSection = ({
   onActiveCourseChange,
 }: Props) => {
   const [localSlug, setLocalSlug] = useState<string>('snowflake');
+  const [mobileDossierOpen, setMobileDossierOpen] = useState(false);
   const activeCourseSlug = selectedCourseSlug ?? localSlug;
-  const workbenchMainRef = useRef<HTMLDivElement>(null);
 
   const handleSelectCourseCard = (slug: string) => {
     setLocalSlug(slug);
     onActiveCourseChange?.(slug);
-    if (window.innerWidth <= 1024 && workbenchMainRef.current) {
-      workbenchMainRef.current.scrollIntoView({ behavior: 'smooth', block: 'start' });
-    }
   };
 
   const activeCourse =
@@ -58,6 +58,8 @@ export const CoursesSection = ({
             Switch tracks on the left to inspect prerequisites, target job roles, every module, and hands-on lab deliverables.
           </p>
         </div>
+
+        <CurriculumRoadmap course={activeCourse} />
 
         <div className="workbench-layout">
           <aside className="workbench-sidebar" aria-label="Course selector and track dossier">
@@ -107,8 +109,25 @@ export const CoursesSection = ({
               })}
             </div>
 
-            <div className="workbench-dossier">
-              <div className="monograph-meta-line">
+            <div className={`workbench-dossier ${mobileDossierOpen ? 'is-mobile-open' : ''}`}>
+              <button
+                type="button"
+                className="mobile-dossier-toggle"
+                aria-expanded={mobileDossierOpen}
+                onClick={() => setMobileDossierOpen((prev) => !prev)}
+              >
+                <span className="mobile-dossier-toggle-text">
+                  Track overview, roles &amp; prerequisites
+                </span>
+                {mobileDossierOpen ? (
+                  <ChevronUpIcon size={16} aria-hidden="true" />
+                ) : (
+                  <ChevronDownIcon size={16} aria-hidden="true" />
+                )}
+              </button>
+
+              <div className="workbench-dossier-content">
+                <div className="monograph-meta-line">
                 <span
                   className="monograph-badge"
                   style={{
@@ -184,10 +203,11 @@ export const CoursesSection = ({
                 </button>
                 <p className="prereq-note">Prerequisites: {activeCourse.prerequisites}</p>
               </div>
+              </div>
             </div>
           </aside>
 
-          <div ref={workbenchMainRef} className="workbench-main">
+          <div className="workbench-main">
             <CourseCurriculumAccordion
               key={activeCourse.id}
               course={activeCourse}

@@ -287,7 +287,7 @@ export const CourseCurriculumAccordion = ({ course, onApplyForCourse }: Props) =
                 prevMod.sectionGroup !== module.sectionGroup);
 
             return (
-              <div key={module.id} className="module-group-entry">
+              <div key={module.id} id={`module-${module.id}`} className="module-group-entry">
                 {showPartHeader && (
                   <div className="curriculum-part-divider">
                     <span className="part-divider-kicker">{module.partLabel}</span>

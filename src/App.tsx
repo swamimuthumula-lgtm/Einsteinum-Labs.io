@@ -140,7 +140,6 @@ export function App() {
       <main id="main-content" tabIndex={-1}>
         <Hero
           activeCourseSlug={activeCourseTab}
-          onSelectCourse={setActiveCourseTab}
           onExploreCourses={handleExploreCourses}
           onApplyNow={() => handleApplyForCourse(activeCourseTab)}
         />
