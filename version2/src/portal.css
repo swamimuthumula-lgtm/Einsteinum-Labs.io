@@ -1617,6 +1617,140 @@
   gap: 8px;
 }
 
+.portal-sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.portal-resource-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.portal-resource-dropzone {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1.5px dashed #cbd8de;
+  border-radius: 10px;
+  background: var(--p-canvas);
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease;
+}
+
+.portal-resource-dropzone:hover,
+.portal-resource-dropzone.is-drag {
+  border-color: var(--p-accent);
+  background: var(--p-accent-soft);
+}
+
+.portal-resource-dropzone.is-busy {
+  opacity: 0.7;
+  cursor: wait;
+}
+
+.portal-resource-dropzone-icon {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border-radius: 9px;
+  background: var(--p-surface);
+  border: 1px solid var(--p-border);
+  color: var(--p-accent-ink);
+}
+
+.portal-resource-dropzone-copy {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.portal-resource-dropzone-copy strong {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--p-ink);
+}
+
+.portal-resource-dropzone-copy small {
+  font-size: 11.5px;
+  color: var(--p-muted);
+}
+
+.portal-resource-uploaded-row {
+  display: grid;
+  gap: 8px;
+  padding: 10px;
+  border: 1px solid var(--p-border);
+  border-radius: 10px;
+  background: var(--p-canvas);
+}
+
+.portal-resource-uploaded-top {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.portal-resource-uploaded-top input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.portal-resource-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--p-accent-soft);
+  color: var(--p-accent-ink);
+  font-family: var(--p-mono);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+
+.portal-resource-size {
+  font-size: 11.5px;
+  color: var(--p-muted);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.portal-resource-open-link {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--p-accent-ink);
+  text-decoration: none;
+  padding: 4px 8px;
+  border-radius: 6px;
+  border: 1px solid var(--p-border);
+  background: var(--p-surface);
+  flex-shrink: 0;
+}
+
+.portal-resource-open-link:hover {
+  border-color: var(--p-accent);
+  background: var(--p-accent-soft);
+}
+
+.portal-resource-link-inputs {
+  display: grid;
+  grid-template-columns: 1fr 120px;
+  gap: 8px;
+}
+
 .portal-resource-editor-row {
   display: grid;
   grid-template-columns: 1.5fr 0.65fr 0.65fr 32px;
@@ -1665,8 +1799,12 @@
 
 @media (max-width: 640px) {
   .portal-form-grid-2,
-  .portal-resource-editor-row {
+  .portal-resource-editor-row,
+  .portal-resource-link-inputs {
     grid-template-columns: 1fr;
+  }
+  .portal-resource-uploaded-top {
+    flex-wrap: wrap;
   }
   .portal-resource-editor-row .is-url {
     grid-column: auto;
@@ -3678,5 +3816,255 @@ body {
 @media (max-width: 720px) {
   .sub-item-top .sub-file-badge {
     justify-self: start;
+  }
+}
+
+/* =====================================================================
+   Elevated Curriculum List & Inline Admin Controls (My course)
+   ===================================================================== */
+.portal-selected-course-copy {
+  min-width: 0;
+  flex: 1;
+}
+
+.portal-selected-title-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.portal-dark-edit-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 11px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  border-radius: 7px;
+  background: rgba(255, 255, 255, 0.08);
+  color: #e7f2f7;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.portal-dark-edit-btn:hover {
+  background: rgba(255, 255, 255, 0.16);
+  border-color: rgba(255, 255, 255, 0.36);
+}
+
+.portal-curriculum-search-bar {
+  position: relative;
+  display: flex;
+  align-items: center;
+  padding: 12px 24px;
+  background: var(--p-canvas);
+  border-bottom: 1px solid var(--p-border);
+}
+
+.portal-curriculum-search-bar svg {
+  position: absolute;
+  left: 36px;
+  color: var(--p-muted);
+  pointer-events: none;
+}
+
+.portal-curriculum-search-bar input {
+  width: 100%;
+  max-width: 420px;
+  height: 36px;
+  padding: 0 12px 0 34px;
+  border: 1px solid var(--p-border);
+  border-radius: 8px;
+  background: var(--p-surface);
+  color: var(--p-ink);
+  font: 400 13px 'DM Sans', sans-serif;
+  outline: none;
+}
+
+.portal-curriculum-search-bar input:focus {
+  border-color: var(--p-accent);
+  box-shadow: 0 0 0 3px rgba(13, 148, 136, 0.12);
+}
+
+.portal-module-header-row {
+  display: flex;
+  align-items: center;
+  background: var(--p-surface);
+  transition: background 140ms ease;
+}
+
+.portal-module.open > .portal-module-header-row {
+  background: #fafcfd;
+}
+
+.portal-module-header-row > .portal-module-trigger {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+}
+
+.portal-module-title-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.portal-module-dur {
+  font-style: normal;
+  padding: 2px 8px;
+  border-radius: 999px;
+  background: var(--p-subtle);
+  color: var(--p-muted);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.portal-row-edit-btn {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-right: 16px;
+  border: 1px solid var(--p-border);
+  border-radius: 7px;
+  background: var(--p-surface);
+  color: var(--p-muted);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 140ms ease, color 140ms ease, background 140ms ease;
+}
+
+.portal-row-edit-btn:hover {
+  border-color: var(--p-accent);
+  background: var(--p-accent-soft);
+  color: var(--p-accent-ink);
+}
+
+.portal-module-milestone {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 9px 13px;
+  border: 1px solid #d5ebe8;
+  border-radius: 9px;
+  background: #f2faf9;
+  color: #165953;
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}
+
+.portal-module-milestone svg {
+  color: var(--p-accent);
+  flex-shrink: 0;
+}
+
+.portal-topic-empty {
+  margin: 4px 0;
+}
+
+.portal-topic-card {
+  display: flex;
+  align-items: center;
+  border: 1px solid #e3eaee;
+  border-radius: 10px;
+  background: var(--p-surface);
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.portal-topic-card:hover {
+  border-color: var(--p-accent);
+  box-shadow: 0 2px 8px rgba(13, 148, 136, 0.08);
+}
+
+.portal-topic-card-main {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: 38px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 13px 14px;
+  border: 0;
+  background: transparent;
+  color: var(--p-ink);
+  text-align: left;
+  cursor: pointer;
+}
+
+.portal-topic-card > .portal-row-edit-btn {
+  margin-right: 12px;
+}
+
+.portal-topic-num {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 30px;
+  border-radius: 7px;
+  background: var(--p-subtle);
+  color: var(--p-ink-2);
+  font: 600 11.5px 'DM Mono', monospace;
+  font-variant-numeric: tabular-nums;
+}
+
+.portal-topic-card.is-done .portal-topic-num {
+  background: #dcfce7;
+  color: #166534;
+}
+
+.portal-topic-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--p-border);
+  background: var(--p-canvas);
+  color: var(--p-ink-2);
+  font-size: 11px;
+  font-weight: 500;
+}
+
+.portal-topic-pill.is-video-ready {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+  color: #166534;
+}
+
+.portal-topic-pill.is-video-pending {
+  border-color: var(--p-border);
+  background: var(--p-subtle);
+  color: var(--p-muted);
+}
+
+@media (max-width: 640px) {
+  .portal-curriculum-search-bar {
+    padding: 10px 14px;
+  }
+  .portal-curriculum-search-bar svg {
+    left: 26px;
+  }
+  .portal-curriculum-search-bar input {
+    max-width: none;
+  }
+  .portal-module-header-row > .portal-row-edit-btn {
+    margin-right: 10px;
+  }
+  .portal-topic-card-main {
+    grid-template-columns: 34px minmax(0, 1fr);
+    padding: 12px;
+    gap: 10px;
+  }
+  .portal-topic-card-main .portal-topic-cta {
+    grid-column: 2;
+    justify-self: start;
+  }
+  .portal-topic-card > .portal-row-edit-btn {
+    align-self: flex-start;
+    margin-top: 10px;
+    margin-right: 10px;
   }
 }

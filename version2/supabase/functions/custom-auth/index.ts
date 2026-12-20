@@ -63,6 +63,10 @@ type Body = {
   fileBase64?: string;
   submissionId?: string;
   feedback?: string;
+  level?: string;
+  tagline?: string;
+  overview?: string;
+  prerequisites?: string;
 };
 
 class HttpError extends Error {
@@ -177,10 +181,21 @@ function isMissingColumnError(error: { code?: string; message?: string } | null 
 }
 
 const SUBMISSIONS_BUCKET = "student-submissions";
+const RESOURCES_BUCKET = "course-resources";
 const MAX_SUBMISSION_BYTES = 10 * 1024 * 1024; // 10 MB
 const ALLOWED_SUBMISSION_EXTENSIONS = new Set([
   ".sql", ".py", ".ipynb", ".doc", ".docx", ".pdf", ".txt", ".csv", ".xlsx", ".xls", ".md", ".zip",
 ]);
+const ALLOWED_RESOURCE_EXTENSIONS = new Set([
+  ".pdf", ".sql", ".py", ".ipynb", ".csv", ".xlsx", ".xls", ".doc", ".docx",
+  ".ppt", ".pptx", ".txt", ".md", ".json", ".zip", ".png", ".jpg", ".jpeg", ".webp",
+]);
+
+function formatByteLabel(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 
 function getFileExtension(name: string): string {
   const idx = name.lastIndexOf(".");
@@ -503,6 +518,113 @@ Deno.serve(async (req) => {
       return json({ user: updatedUser, enrollment });
     }
 
+    if (action === "admin.updateCourse") {
+      requireAdmin(user);
+      const courseId = typeof body.courseId === "string" ? body.courseId.trim() : "";
+      if (!courseId) return json({ error: "courseId is required." }, 400);
+
+      const patch: Record<string, unknown> = {};
+      if (typeof body.title === "string") {
+        const trimmed = body.title.trim();
+        if (trimmed.length < 2) return json({ error: "Course title must be at least 2 characters." }, 400);
+        patch.title = trimmed;
+      }
+      if (typeof body.level === "string") patch.level = body.level.trim() || null;
+      if (typeof body.duration === "string") patch.duration = body.duration.trim() || null;
+      if (typeof body.tagline === "string") patch.tagline = body.tagline.trim() || null;
+      if (typeof body.overview === "string") patch.overview = body.overview.trim() || null;
+      if (typeof body.prerequisites === "string") patch.prerequisites = body.prerequisites.trim() || null;
+
+      if (Object.keys(patch).length === 0) {
+        return json({ error: "No course fields provided to update." }, 400);
+      }
+
+      const { data: updated, error } = await db
+        .from("courses")
+        .update(patch)
+        .eq("id", courseId)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      if (!updated) return json({ error: "Course not found." }, 404);
+
+      await tryWriteAudit([
+        {
+          actor_user_id: user.id,
+          action: "course.updated",
+          entity_type: "course",
+          entity_id: courseId,
+        },
+      ]);
+      return json({ course: updated });
+    }
+
+    if (action === "admin.updateModule") {
+      requireAdmin(user);
+      const moduleId = typeof body.moduleId === "string" ? body.moduleId.trim() : "";
+      if (!moduleId) return json({ error: "moduleId is required." }, 400);
+
+      const patch: Record<string, unknown> = {};
+      if (typeof body.title === "string") {
+        const trimmed = body.title.trim();
+        if (trimmed.length < 2) return json({ error: "Module title must be at least 2 characters." }, 400);
+        patch.title = trimmed;
+      }
+      if (typeof body.duration === "string") patch.duration = body.duration.trim() || null;
+      if (typeof body.description === "string") patch.description = body.description.trim();
+      if (typeof body.projectHeadline === "string") {
+        patch.project_headline = body.projectHeadline.trim() || null;
+      }
+
+      if (Object.keys(patch).length === 0) {
+        return json({ error: "No module fields provided to update." }, 400);
+      }
+
+      const { data: updated, error } = await db
+        .from("course_modules")
+        .update(patch)
+        .eq("id", moduleId)
+        .select("*")
+        .maybeSingle();
+      if (error) throw error;
+      if (!updated) return json({ error: "Module not found." }, 404);
+
+      await tryWriteAudit([
+        {
+          actor_user_id: user.id,
+          action: "module.updated",
+          entity_type: "course_module",
+          entity_id: moduleId,
+        },
+      ]);
+      return json({ module: updated });
+    }
+
+    if (action === "admin.deleteModule") {
+      requireAdmin(user);
+      const moduleId = typeof body.moduleId === "string" ? body.moduleId.trim() : "";
+      if (!moduleId) return json({ error: "moduleId is required." }, 400);
+
+      const { data: deleted, error } = await db
+        .from("course_modules")
+        .delete()
+        .eq("id", moduleId)
+        .select("id")
+        .maybeSingle();
+      if (error) throw error;
+      if (!deleted) return json({ error: "Module not found." }, 404);
+
+      await tryWriteAudit([
+        {
+          actor_user_id: user.id,
+          action: "module.deleted",
+          entity_type: "course_module",
+          entity_id: moduleId,
+        },
+      ]);
+      return json({ deleted: true, id: moduleId });
+    }
+
     if (action === "admin.createModule") {
       requireAdmin(user);
       const courseId = typeof body.courseId === "string" ? body.courseId.trim() : "";
@@ -733,6 +855,94 @@ Deno.serve(async (req) => {
         },
       ]);
       return json({ topic: updated });
+    }
+
+    if (action === "admin.uploadResource") {
+      requireAdmin(user);
+      const rawFileName = typeof body.fileName === "string" ? body.fileName.trim() : "";
+      const rawBase64 = typeof body.fileBase64 === "string" ? body.fileBase64 : "";
+      const folderRaw =
+        (typeof body.topicId === "string" && body.topicId.trim()) ||
+        (typeof body.moduleId === "string" && body.moduleId.trim()) ||
+        "general";
+      const safeFolder = folderRaw.replace(/[^a-zA-Z0-9._-]+/g, "_").slice(0, 64) || "general";
+
+      if (!rawFileName || !rawBase64) {
+        return json({ error: "Please choose a file to upload." }, 400);
+      }
+
+      const safeName = sanitizeFileName(rawFileName);
+      const ext = getFileExtension(safeName);
+      if (!ALLOWED_RESOURCE_EXTENSIONS.has(ext)) {
+        return json(
+          {
+            error: `Unsupported file type (${ext || "unknown"}). Allowed: ${[...ALLOWED_RESOURCE_EXTENSIONS].join(", ")}.`,
+          },
+          400,
+        );
+      }
+
+      let bytes: Uint8Array;
+      try {
+        bytes = decodeBase64(rawBase64);
+      } catch {
+        return json({ error: "Invalid file encoding. Please re-select your file and try again." }, 400);
+      }
+
+      if (bytes.byteLength === 0) return json({ error: "Uploaded file is empty." }, 400);
+      if (bytes.byteLength > MAX_SUBMISSION_BYTES) {
+        return json({ error: "File exceeds the 10 MB maximum upload size." }, 400);
+      }
+
+      const storagePath = `${safeFolder}/${Date.now()}-${safeName}`;
+      const contentType =
+        typeof body.fileType === "string" && body.fileType.trim()
+          ? body.fileType.trim()
+          : "application/octet-stream";
+
+      let { error: uploadError } = await db.storage
+        .from(RESOURCES_BUCKET)
+        .upload(storagePath, bytes, { contentType, upsert: false });
+
+      if (uploadError && uploadError.message.includes("Bucket not found")) {
+        const { error: bucketErr } = await db.storage.createBucket(RESOURCES_BUCKET, {
+          public: true,
+          fileSizeLimit: MAX_SUBMISSION_BYTES,
+        });
+        if (!bucketErr) {
+          const retry = await db.storage
+            .from(RESOURCES_BUCKET)
+            .upload(storagePath, bytes, { contentType, upsert: false });
+          uploadError = retry.error;
+        }
+      }
+
+      if (uploadError) {
+        return json({ error: uploadError.message }, 400);
+      }
+
+      const { data: publicUrlData } = db.storage
+        .from(RESOURCES_BUCKET)
+        .getPublicUrl(storagePath);
+
+      await tryWriteAudit([
+        {
+          actor_user_id: user.id,
+          action: "resource.uploaded",
+          entity_type: "storage_object",
+          entity_id: storagePath,
+          details: { file_name: safeName, file_size: bytes.byteLength },
+        },
+      ]);
+
+      return json({
+        url: publicUrlData.publicUrl,
+        fileName: safeName,
+        fileSize: bytes.byteLength,
+        fileSizeLabel: formatByteLabel(bytes.byteLength),
+        fileType: ext.replace(".", "").toUpperCase() || "FILE",
+        storagePath,
+      });
     }
 
     if (action === "admin.deleteTopic") {
