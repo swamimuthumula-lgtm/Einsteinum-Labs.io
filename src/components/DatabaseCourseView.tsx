@@ -8,16 +8,20 @@ import {
   type StudentEnrollment,
 } from '../lib/customAuth';
 import { CurriculumVideo, type CurriculumVideoTopic } from './CurriculumVideo';
-import { ModuleEditorModal, TopicEditorModal } from './TopicEditorModal';
+import { CourseEditorModal, ModuleEditorModal, TopicEditorModal } from './TopicEditorModal';
 import {
   IconArrowLeft,
   IconCheck,
   IconChevronDown,
   IconChevronRight,
   IconClock,
+  IconEdit,
+  IconFileText,
   IconLayers,
   IconPlay,
   IconPlus,
+  IconSearch,
+  IconTerminal,
 } from './PortalIcons';
 
 type CourseRow = {
@@ -26,7 +30,9 @@ type CourseRow = {
   title: string;
   level: string | null;
   duration: string | null;
+  tagline: string | null;
   overview: string | null;
+  prerequisites: string | null;
 };
 
 type ModuleRow = {
@@ -50,6 +56,15 @@ type DatabaseCourseViewProps = {
   onSidebarChange?: (content: ReactNode) => void;
 };
 
+function countTopicResources(topic: CurriculumVideoTopic): number {
+  const raw = Array.isArray(topic.resources)
+    ? topic.resources
+    : Array.isArray(topic.content?.resources)
+      ? topic.content.resources
+      : [];
+  return raw.filter((r) => r && typeof r.url === 'string' && /^https?:\/\//i.test(r.url)).length;
+}
+
 export function DatabaseCourseView({
   user,
   onAuthExpired,
@@ -60,23 +75,30 @@ export function DatabaseCourseView({
   const [selectedCourseId, setSelectedCourseId] = useState<string>('');
   const [modules, setModules] = useState<ModuleRow[]>([]);
   const [topicsByModule, setTopicsByModule] = useState<Record<string, TopicRow[]>>({});
-  const [expandedModuleId, setExpandedModuleId] = useState<string | null>(null);
+  const [openModuleIds, setOpenModuleIds] = useState<Set<string>>(new Set());
   const [sidebarOpenModules, setSidebarOpenModules] = useState<Set<string>>(new Set());
   const [selectedTopic, setSelectedTopic] = useState<TopicRow | null>(null);
   const [completedIds, setCompletedIds] = useState<Set<string>>(new Set());
+  const [searchQuery, setSearchQuery] = useState('');
   const [loadingCourses, setLoadingCourses] = useState(true);
   const [loadingContent, setLoadingContent] = useState(false);
   const [savingProgress, setSavingProgress] = useState(false);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [progressMessage, setProgressMessage] = useState('');
+  const [catalogTick, setCatalogTick] = useState(0);
   const [reloadTick, setReloadTick] = useState(0);
+
   const [topicModal, setTopicModal] = useState<{
     mode: 'create' | 'edit';
     moduleId: string;
     topic?: TopicRow | null;
   } | null>(null);
-  const [showModuleModal, setShowModuleModal] = useState(false);
+  const [moduleModal, setModuleModal] = useState<{
+    mode: 'create' | 'edit';
+    module?: ModuleRow | null;
+  } | null>(null);
+  const [showCourseModal, setShowCourseModal] = useState(false);
 
   const pendingTopicIdRef = useRef<string | null>(null);
   const pendingModuleIdRef = useRef<string | null>(null);
@@ -111,7 +133,7 @@ export function DatabaseCourseView({
 
         const { data: allCourses, error: coursesError } = await supabase
           .from('courses')
-          .select('id,slug,title,level,duration,overview')
+          .select('id,slug,title,level,duration,tagline,overview,prerequisites')
           .order('title');
 
         if (coursesError) throw coursesError;
@@ -126,9 +148,12 @@ export function DatabaseCourseView({
         if (!cancelled) {
           setEnrollments(activeEnrollments);
           setCourses(visibleCourses);
-          const defaultCourse =
-            visibleCourses.find((c) => c.slug === 'snowflake') ?? visibleCourses[0];
-          setSelectedCourseId(defaultCourse?.id ?? '');
+          setSelectedCourseId((current) => {
+            if (current && visibleCourses.some((c) => c.id === current)) return current;
+            const defaultCourse =
+              visibleCourses.find((c) => c.slug === 'snowflake') ?? visibleCourses[0];
+            return defaultCourse?.id ?? '';
+          });
         }
       } catch (err) {
         if (!cancelled) {
@@ -143,7 +168,7 @@ export function DatabaseCourseView({
     return () => {
       cancelled = true;
     };
-  }, [onAuthExpired, user.role]);
+  }, [catalogTick, onAuthExpired, user.role]);
 
   useEffect(() => {
     if (!selectedCourseId) return;
@@ -152,7 +177,6 @@ export function DatabaseCourseView({
     const loadCourseContent = async () => {
       setLoadingContent(true);
       setError('');
-      setSelectedTopic(null);
       setProgressMessage('');
 
       try {
@@ -215,19 +239,16 @@ export function DatabaseCourseView({
             const matched = allTopics.find((t) => t.id === nextTopicId) ?? null;
             setSelectedTopic(matched);
             if (matched) {
-              setExpandedModuleId(matched.module_id);
-              setSidebarOpenModules((current) => {
-                const copy = new Set(current);
-                copy.add(matched.module_id);
-                return copy;
-              });
+              setOpenModuleIds((curr) => new Set([...curr, matched.module_id]));
+              setSidebarOpenModules((curr) => new Set([...curr, matched.module_id]));
             }
           } else {
+            setSelectedTopic(null);
             const fallbackModId =
               (nextModId && courseModules.some((m) => m.id === nextModId) ? nextModId : null) ??
               courseModules[0]?.id ??
               null;
-            setExpandedModuleId(fallbackModId);
+            setOpenModuleIds(new Set(fallbackModId ? [fallbackModId] : []));
             setSidebarOpenModules(new Set(fallbackModId ? [fallbackModId] : []));
           }
 
@@ -276,6 +297,15 @@ export function DatabaseCourseView({
     [flatTopics, openTopic],
   );
 
+  const toggleModule = (moduleId: string) => {
+    setOpenModuleIds((current) => {
+      const next = new Set(current);
+      if (next.has(moduleId)) next.delete(moduleId);
+      else next.add(moduleId);
+      return next;
+    });
+  };
+
   const toggleSidebarModule = useCallback((moduleId: string) => {
     setSidebarOpenModules((current) => {
       const next = new Set(current);
@@ -284,6 +314,12 @@ export function DatabaseCourseView({
       return next;
     });
   }, []);
+
+  const allExpanded = modules.length > 0 && openModuleIds.size === modules.length;
+  const toggleAllModules = () => {
+    if (allExpanded) setOpenModuleIds(new Set());
+    else setOpenModuleIds(new Set(modules.map((m) => m.id)));
+  };
 
   // Show the full course curriculum in the left sidebar whenever a topic is open.
   useEffect(() => {
@@ -426,6 +462,28 @@ export function DatabaseCourseView({
     }
   }, [activeEnrollment, completedIds, onAuthExpired, selectedTopic]);
 
+  const filteredModules = useMemo(() => {
+    const q = searchQuery.trim().toLowerCase();
+    if (!q) return modules.map((mod) => ({ mod, topics: topicsByModule[mod.id] ?? [] }));
+
+    return modules
+      .map((mod) => {
+        const modTopics = topicsByModule[mod.id] ?? [];
+        const modMatches =
+          mod.title.toLowerCase().includes(q) ||
+          (mod.description ?? '').toLowerCase().includes(q);
+        const matchingTopics = modTopics.filter(
+          (t) =>
+            t.title.toLowerCase().includes(q) ||
+            (t.summary ?? '').toLowerCase().includes(q),
+        );
+        if (modMatches) return { mod, topics: modTopics };
+        if (matchingTopics.length > 0) return { mod, topics: matchingTopics };
+        return null;
+      })
+      .filter((entry): entry is { mod: ModuleRow; topics: TopicRow[] } => entry !== null);
+  }, [modules, searchQuery, topicsByModule]);
+
   if (selectedTopic && selectedCourse) {
     const parentModule = modules.find((m) => m.id === selectedTopic.module_id);
     const currentIndex = flatTopics.findIndex((t) => t.id === selectedTopic.id);
@@ -496,7 +554,7 @@ export function DatabaseCourseView({
         <div>
           <h1>Courses &amp; curriculum</h1>
           <p>
-            Select a learning path to explore its modules, topic summaries, and hands-on lab guides.
+            Select a learning path to explore its modules, lessons, videos, and hands-on lab guides.
           </p>
         </div>
       </div>
@@ -556,8 +614,19 @@ export function DatabaseCourseView({
 
           {selectedCourse && (
             <section className="portal-selected-course">
-              <div>
-                <h2>{selectedCourse.title}</h2>
+              <div className="portal-selected-course-copy">
+                <div className="portal-selected-title-row">
+                  <h2>{selectedCourse.title}</h2>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      className="portal-dark-edit-btn"
+                      onClick={() => setShowCourseModal(true)}
+                    >
+                      <IconEdit size={13} /> Edit course
+                    </button>
+                  )}
+                </div>
                 <p>{selectedCourse.overview || 'Course overview coming soon.'}</p>
                 <div className="portal-selected-meta">
                   <span>
@@ -596,8 +665,12 @@ export function DatabaseCourseView({
           <section className="portal-panel portal-curriculum-card">
             <div className="portal-panel-heading">
               <div className="portal-curriculum-title">
-                <h2>Modules &amp; topics</h2>
-                <small>Expand a module to open its lessons and hands-on lab notes.</small>
+                <h2>Curriculum</h2>
+                <small>
+                  {isAdmin
+                    ? 'Edit modules, add lessons, attach video links, and manage class files.'
+                    : 'Open any module to start a lesson, watch recordings, and access lab files.'}
+                </small>
               </div>
               <div className="portal-curriculum-head-actions">
                 <span className="portal-count-pill">
@@ -605,11 +678,20 @@ export function DatabaseCourseView({
                     ? 'Loading…'
                     : `${modules.length} module${modules.length === 1 ? '' : 's'} · ${totalTopics} topic${totalTopics === 1 ? '' : 's'}`}
                 </span>
+                {modules.length > 1 && (
+                  <button
+                    type="button"
+                    className="portal-secondary portal-btn-sm"
+                    onClick={toggleAllModules}
+                  >
+                    {allExpanded ? 'Collapse all' : 'Expand all'}
+                  </button>
+                )}
                 {isAdmin && selectedCourse && (
                   <button
                     type="button"
                     className="portal-primary portal-btn-sm"
-                    onClick={() => setShowModuleModal(true)}
+                    onClick={() => setModuleModal({ mode: 'create', module: null })}
                   >
                     <IconPlus size={13} /> Add module
                   </button>
@@ -617,81 +699,197 @@ export function DatabaseCourseView({
               </div>
             </div>
 
+            {modules.length > 0 && (
+              <div className="portal-curriculum-search-bar">
+                <IconSearch size={14} />
+                <input
+                  type="text"
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                  placeholder="Search modules or topics…"
+                />
+              </div>
+            )}
+
             {loadingContent ? (
               <p className="portal-empty-note">Loading modules and topics…</p>
             ) : modules.length === 0 ? (
-              <p className="portal-empty-note">
-                No modules are seeded for this course yet. Run <code>supabase/seed_courses.sql</code>{' '}
-                to populate all 24 modules and 105 topics.
-              </p>
+              <div className="sub-empty">
+                <span className="portal-resource-empty-icon">
+                  <IconLayers size={16} />
+                </span>
+                <strong>No modules added yet</strong>
+                <small>
+                  {isAdmin
+                    ? 'Click "Add module" above to start building this course curriculum.'
+                    : 'Course modules will appear here once published by your instructor.'}
+                </small>
+                {isAdmin && selectedCourse && (
+                  <button
+                    type="button"
+                    className="portal-primary portal-btn-sm"
+                    onClick={() => setModuleModal({ mode: 'create', module: null })}
+                    style={{ marginTop: 6 }}
+                  >
+                    <IconPlus size={13} /> Add first module
+                  </button>
+                )}
+              </div>
+            ) : filteredModules.length === 0 ? (
+              <p className="portal-empty-note">No modules or topics match &ldquo;{searchQuery}&rdquo;.</p>
             ) : (
               <div className="portal-module-stack">
-                {modules.map((mod) => {
-                  const open = expandedModuleId === mod.id;
-                  const modTopics = topicsByModule[mod.id] ?? [];
+                {filteredModules.map(({ mod, topics: modTopics }) => {
+                  const open = openModuleIds.has(mod.id) || Boolean(searchQuery.trim());
                   return (
                     <div className={`portal-module ${open ? 'open' : ''}`} key={mod.id}>
-                      <button
-                        type="button"
-                        className="portal-module-trigger"
-                        aria-expanded={open}
-                        onClick={() => setExpandedModuleId(open ? null : mod.id)}
-                      >
-                        <span className="portal-module-index">
-                          {String(mod.module_number).padStart(2, '0')}
-                        </span>
-                        <span className="portal-module-copy">
-                          <b>{mod.title}</b>
-                          <small>{mod.description || mod.duration || 'Module details'}</small>
-                        </span>
-                        <span className="portal-module-right">
-                          <span className="portal-count-pill">
-                            {modTopics.length} topic{modTopics.length === 1 ? '' : 's'}
+                      <div className="portal-module-header-row">
+                        <button
+                          type="button"
+                          className="portal-module-trigger"
+                          aria-expanded={open}
+                          onClick={() => toggleModule(mod.id)}
+                        >
+                          <span className="portal-module-index">
+                            {String(mod.module_number).padStart(2, '0')}
                           </span>
-                          <span className="portal-module-chevron">
-                            <IconChevronDown size={16} />
+                          <span className="portal-module-copy">
+                            <span className="portal-module-title-line">
+                              <b>{mod.title}</b>
+                              {mod.duration && (
+                                <em className="portal-module-dur">{mod.duration}</em>
+                              )}
+                            </span>
+                            <small>{mod.description || 'Module overview'}</small>
                           </span>
-                        </span>
-                      </button>
+                          <span className="portal-module-right">
+                            <span className="portal-count-pill">
+                              {modTopics.length} topic{modTopics.length === 1 ? '' : 's'}
+                            </span>
+                            <span className="portal-module-chevron">
+                              <IconChevronDown size={16} />
+                            </span>
+                          </span>
+                        </button>
+
+                        {isAdmin && (
+                          <button
+                            type="button"
+                            className="portal-row-edit-btn"
+                            title={`Edit Module ${String(mod.module_number).padStart(2, '0')}`}
+                            aria-label={`Edit Module ${String(mod.module_number).padStart(2, '0')}`}
+                            onClick={() => setModuleModal({ mode: 'edit', module: mod })}
+                          >
+                            <IconEdit size={14} />
+                          </button>
+                        )}
+                      </div>
 
                       {open && (
                         <div className="portal-topic-list">
+                          {mod.project_headline && (
+                            <div className="portal-module-milestone">
+                              <IconTerminal size={13} />
+                              <span>
+                                <b>Milestone:</b> {mod.project_headline}
+                              </span>
+                            </div>
+                          )}
+
                           {modTopics.length === 0 ? (
-                            <p className="portal-muted">No topics published for this module yet.</p>
+                            <p className="portal-muted portal-topic-empty">
+                              No topics added to this module yet.
+                            </p>
                           ) : (
-                            modTopics.map((topic) => {
+                            modTopics.map((topic, tIdx) => {
                               const done = completedIds.has(topic.id);
+                              const hasVideo = Boolean(
+                                topic.video_url && /^https?:\/\//i.test(topic.video_url),
+                              );
+                              const filesCount = countTopicResources(topic);
+
                               return (
-                                <button
-                                  type="button"
-                                  className={`portal-topic-row ${done ? 'is-done' : ''}`}
+                                <div
+                                  className={`portal-topic-card ${done ? 'is-done' : ''}`}
                                   key={topic.id}
-                                  onClick={() => openTopic(topic)}
                                 >
-                                  <span className="portal-topic-icon">
-                                    {done ? <IconCheck size={14} /> : <IconPlay size={13} />}
-                                  </span>
-                                  <span className="portal-topic-text">
-                                    <b>{topic.title}</b>
-                                    {topic.duration && (
-                                      <span className="portal-topic-meta-line">
-                                        <span className="portal-topic-duration-chip">
-                                          <IconClock size={11} />
-                                          {topic.duration}
-                                        </span>
-                                      </span>
-                                    )}
-                                    <span className="portal-topic-summary">
-                                      {topic.summary || 'Open lesson details'}
+                                  <button
+                                    type="button"
+                                    className="portal-topic-card-main"
+                                    onClick={() => openTopic(topic)}
+                                  >
+                                    <span className="portal-topic-num">
+                                      {done ? (
+                                        <IconCheck size={13} />
+                                      ) : (
+                                        `${mod.module_number}.${topic.topic_number || tIdx + 1}`
+                                      )}
                                     </span>
-                                  </span>
-                                  <span className="portal-topic-cta">
-                                    Open lesson <IconChevronRight size={14} />
-                                  </span>
-                                </button>
+
+                                    <span className="portal-topic-text">
+                                      <b>{topic.title}</b>
+                                      <span className="portal-topic-meta-line">
+                                        {topic.duration && (
+                                          <span className="portal-topic-pill">
+                                            <IconClock size={11} />
+                                            {topic.duration}
+                                          </span>
+                                        )}
+                                        <span
+                                          className={`portal-topic-pill ${
+                                            hasVideo ? 'is-video-ready' : 'is-video-pending'
+                                          }`}
+                                        >
+                                          <IconPlay size={10} />
+                                          {hasVideo ? 'Video ready' : 'No video'}
+                                        </span>
+                                        {filesCount > 0 && (
+                                          <span className="portal-topic-pill">
+                                            <IconFileText size={11} />
+                                            {filesCount} file{filesCount === 1 ? '' : 's'}
+                                          </span>
+                                        )}
+                                        {topic.hands_on_lab && (
+                                          <span className="portal-topic-pill">
+                                            <IconTerminal size={11} />
+                                            Lab
+                                          </span>
+                                        )}
+                                      </span>
+                                      {topic.summary && (
+                                        <span className="portal-topic-summary">
+                                          {topic.summary}
+                                        </span>
+                                      )}
+                                    </span>
+
+                                    <span className="portal-topic-cta">
+                                      Open <IconChevronRight size={14} />
+                                    </span>
+                                  </button>
+
+                                  {isAdmin && (
+                                    <button
+                                      type="button"
+                                      className="portal-row-edit-btn"
+                                      title={`Edit "${topic.title}"`}
+                                      aria-label={`Edit "${topic.title}"`}
+                                      onClick={() =>
+                                        setTopicModal({
+                                          mode: 'edit',
+                                          moduleId: mod.id,
+                                          topic,
+                                        })
+                                      }
+                                    >
+                                      <IconEdit size={14} />
+                                    </button>
+                                  )}
+                                </div>
                               );
                             })
                           )}
+
                           {isAdmin && (
                             <button
                               type="button"
@@ -734,16 +932,34 @@ export function DatabaseCourseView({
             />
           )}
 
-          {showModuleModal && selectedCourse && (
+          {moduleModal && selectedCourse && (
             <ModuleEditorModal
+              mode={moduleModal.mode}
               courseId={selectedCourse.id}
               courseTitle={selectedCourse.title}
-              onClose={() => setShowModuleModal(false)}
+              initialModule={moduleModal.module}
+              onClose={() => setModuleModal(null)}
               onAuthExpired={onAuthExpired}
               onSaved={(savedModId) => {
-                setShowModuleModal(false);
+                setModuleModal(null);
                 pendingModuleIdRef.current = savedModId || null;
                 setReloadTick((t) => t + 1);
+              }}
+              onDeleted={() => {
+                setModuleModal(null);
+                setReloadTick((t) => t + 1);
+              }}
+            />
+          )}
+
+          {showCourseModal && selectedCourse && (
+            <CourseEditorModal
+              course={selectedCourse}
+              onClose={() => setShowCourseModal(false)}
+              onAuthExpired={onAuthExpired}
+              onSaved={() => {
+                setShowCourseModal(false);
+                setCatalogTick((t) => t + 1);
               }}
             />
           )}

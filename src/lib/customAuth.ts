@@ -73,10 +73,14 @@ export type CustomAuthAction =
   | 'admin.updateApproval'
   | 'admin.enrollUser'
   | 'admin.approveAndEnroll'
+  | 'admin.updateCourse'
   | 'admin.createModule'
+  | 'admin.updateModule'
+  | 'admin.deleteModule'
   | 'admin.createTopic'
   | 'admin.updateTopic'
   | 'admin.deleteTopic'
+  | 'admin.uploadResource'
   | 'student.listEnrollments'
   | 'student.listProgress'
   | 'student.updateProgress'
@@ -103,11 +107,18 @@ export type CustomAuthResponse = {
   enrollment?: { id: string; status: string; enrolled_at: string; course_id: string };
   enrollments?: StudentEnrollment[];
   progress?: LessonProgressRecord | LessonProgressRecord[];
+  course?: Record<string, unknown>;
   module?: Record<string, unknown>;
   topic?: Record<string, unknown>;
   submission?: SubmissionRecord;
   submissions?: SubmissionRecord[];
   deleted?: boolean;
+  url?: string;
+  fileName?: string;
+  fileSize?: number;
+  fileSizeLabel?: string;
+  fileType?: string;
+  storagePath?: string;
   error?: string;
 };
 
