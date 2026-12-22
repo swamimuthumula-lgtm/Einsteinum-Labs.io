@@ -10,6 +10,7 @@ import {
   type SqlGuideItem,
 } from '../data/sqlStudioData';
 import {
+  createDatabaseFromFile,
   createPracticeDatabase,
   inspectSchema,
   runSqlQuery,
@@ -224,8 +225,18 @@ export function SqlPractice({
   const [activeChallengeId, setActiveChallengeId] = useState<string | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [isDark, setIsDark] = useState(true);
+  const [editorPct, setEditorPct] = useState(44);
+  const [isResizing, setIsResizing] = useState(false);
+  const [customDb, setCustomDb] = useState<{
+    name: string;
+    shortName: string;
+    file: File;
+  } | null>(null);
 
   const dbRef = useRef<Database | null>(null);
+  const skipInitOnceRef = useRef(false);
+  const dbUploadInputRef = useRef<HTMLInputElement>(null);
+  const workspaceRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const highlightRef = useRef<HTMLPreElement>(null);
   const gutterRef = useRef<HTMLDivElement>(null);
@@ -302,11 +313,17 @@ export function SqlPractice({
   );
 
   useEffect(() => {
+    if (skipInitOnceRef.current) {
+      skipInitOnceRef.current = false;
+      return;
+    }
     let cancelled = false;
 
     const init = async () => {
       try {
-        const nextDb = await createPracticeDatabase(dbId);
+        const nextDb = customDb
+          ? (await createDatabaseFromFile(customDb.file)).db
+          : await createPracticeDatabase(dbId);
         if (cancelled) {
           nextDb.close();
           return;
@@ -319,9 +336,15 @@ export function SqlPractice({
         setOpenTables(new Set(tables[0]?.name ? [tables[0].name] : []));
         setEngineState('ready');
         setEngineError('');
-        pushLog('info', `Loaded ${PRACTICE_DATABASES[dbId].name} (${tables.length} tables ready).`);
+        const activeLabel = customDb ? customDb.name : PRACTICE_DATABASES[dbId].name;
+        pushLog('info', `Loaded ${activeLabel} (${tables.length} tables ready).`);
 
-        const sqlToRun = pendingQueryRef.current ?? PRACTICE_DATABASES[dbId].defaultQuery;
+        const fallbackQuery = customDb
+          ? tables[0]
+            ? `SELECT *\nFROM "${tables[0].name.replaceAll('"', '""')}"\nLIMIT 50;`
+            : "SELECT name, type FROM sqlite_master WHERE type = 'table';"
+          : PRACTICE_DATABASES[dbId].defaultQuery;
+        const sqlToRun = pendingQueryRef.current ?? fallbackQuery;
         pendingQueryRef.current = null;
         const initialRes = runSqlQuery(nextDb, sqlToRun);
         setResult(initialRes);
@@ -340,7 +363,7 @@ export function SqlPractice({
     return () => {
       cancelled = true;
     };
-  }, [dbId, pushLog, resetTick]);
+  }, [customDb, dbId, pushLog, resetTick]);
 
   useEffect(() => {
     return () => {
@@ -359,9 +382,48 @@ export function SqlPractice({
     const queryToUse = runSql ?? PRACTICE_DATABASES[nextId].defaultQuery;
     pendingQueryRef.current = queryToUse;
     setEngineState('loading');
+    setCustomDb(null);
     setDbId(nextId);
     if (!runSql) {
       updateActiveSql(queryToUse, false);
+    }
+  };
+
+  const handleUploadDatabase = async (event: React.ChangeEvent<HTMLInputElement>) => {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file) return;
+
+    setEngineState('loading');
+    setQueryError('');
+    try {
+      const loaded = await createDatabaseFromFile(file);
+      const tables = inspectSchema(loaded.db);
+      const starterSql = tables[0]
+        ? `SELECT *\nFROM "${tables[0].name.replaceAll('"', '""')}"\nLIMIT 50;`
+        : "SELECT name, type FROM sqlite_master WHERE type = 'table';";
+
+      dbRef.current?.close();
+      dbRef.current = loaded.db;
+      skipInitOnceRef.current = true;
+      setCustomDb({ name: loaded.name, shortName: loaded.shortName, file });
+      setSchema(tables);
+      setOpenTables(new Set(tables[0]?.name ? [tables[0].name] : []));
+      setEngineState('ready');
+      setEngineError('');
+      updateActiveSql(starterSql, false);
+
+      const initialRes = runSqlQuery(loaded.db, starterSql);
+      setResult(initialRes);
+      setResultTab('results');
+      pushLog('info', `Uploaded database "${file.name}" (${tables.length} tables).`);
+      notify(`Loaded "${file.name}" (${tables.length} table${tables.length === 1 ? '' : 's'}).`);
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to load database file.';
+      setEngineState('ready');
+      setQueryError(msg);
+      pushLog('err', `Upload failed: ${msg}`);
+      notify('Could not open database file.');
     }
   };
 
@@ -369,7 +431,7 @@ export function SqlPractice({
     pendingQueryRef.current = activeWs.sql || PRACTICE_DATABASES[dbId].defaultQuery;
     setEngineState('loading');
     setResetTick((t) => t + 1);
-    notify('Database reset to clean sample data.');
+    notify(customDb ? `Reloaded "${customDb.file.name}".` : 'Database reset to clean sample data.');
   };
 
   const addWorksheet = () => {
@@ -551,9 +613,10 @@ export function SqlPractice({
     if (!onSubmitSql) return;
     const fileName = buildWorksheetFileName();
     const file = new File([`${content}\n`], fileName, { type: 'text/sql' });
+    const activeDbLabel = customDb ? customDb.name : PRACTICE_DATABASES[dbId].name;
     const summaryNote = activeChallenge
-      ? `Submitted from SQL Studio (${PRACTICE_DATABASES[dbId].name} · Challenge: ${activeChallenge.title}).`
-      : `Submitted from SQL Studio (${PRACTICE_DATABASES[dbId].name}).`;
+      ? `Submitted from SQL Studio (${activeDbLabel} · Challenge: ${activeChallenge.title}).`
+      : `Submitted from SQL Studio (${activeDbLabel}).`;
     onSubmitSql(file, summaryNote);
   };
 
@@ -625,10 +688,56 @@ export function SqlPractice({
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = `${PRACTICE_DATABASES[dbId].shortName}-results.csv`;
+    link.download = `${customDb ? customDb.shortName : PRACTICE_DATABASES[dbId].shortName}-results.csv`;
     link.click();
     URL.revokeObjectURL(url);
-    notify('CSV downloaded.');
+    notify('CSV exported.');
+  };
+
+  const handleExportJson = () => {
+    if (!result) return;
+    const records = result.rows.map((row) =>
+      Object.fromEntries(result.columns.map((col, idx) => [col, row[idx] ?? null])),
+    );
+    const blob = new Blob([JSON.stringify(records, null, 2)], {
+      type: 'application/json;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `${customDb ? customDb.shortName : PRACTICE_DATABASES[dbId].shortName}-results.json`;
+    link.click();
+    URL.revokeObjectURL(url);
+    notify('JSON exported.');
+  };
+
+  const handleSplitPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
+    if (event.button !== 0) return;
+    const container = workspaceRef.current;
+    if (!container) return;
+
+    event.preventDefault();
+    setIsResizing(true);
+
+    const updateSplit = (clientY: number) => {
+      const rect = container.getBoundingClientRect();
+      if (rect.height <= 0) return;
+      const pct = ((clientY - rect.top) / rect.height) * 100;
+      setEditorPct(Math.min(76, Math.max(22, pct)));
+    };
+
+    const onPointerMove = (moveEvent: PointerEvent) => {
+      updateSplit(moveEvent.clientY);
+    };
+
+    const onPointerUp = () => {
+      setIsResizing(false);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+    };
+
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
   };
 
   const filteredSchema = useMemo(() => {
@@ -709,15 +818,37 @@ export function SqlPractice({
             <select
               className="ss-db-select"
               aria-label="Active practice database"
-              value={dbId}
-              onChange={(e) => switchDatabase(e.target.value as PracticeDbId)}
+              value={customDb ? 'custom' : dbId}
+              onChange={(e) => {
+                if (e.target.value !== 'custom') {
+                  switchDatabase(e.target.value as PracticeDbId);
+                }
+              }}
             >
               {(Object.keys(PRACTICE_DATABASES) as PracticeDbId[]).map((key) => (
                 <option key={key} value={key}>
                   {PRACTICE_DATABASES[key].name}
                 </option>
               ))}
+              {customDb && <option value="custom">Uploaded: {customDb.name}</option>}
             </select>
+
+            <input
+              ref={dbUploadInputRef}
+              type="file"
+              accept=".db,.sqlite,.sqlite3,.sql,.csv"
+              hidden
+              onChange={handleUploadDatabase}
+            />
+            <button
+              type="button"
+              className="ss-tool-btn"
+              onClick={() => dbUploadInputRef.current?.click()}
+              title="Upload a .db, .sqlite, .sql, or .csv database file"
+            >
+              <IconUpload size={13} />
+              Upload DB
+            </button>
 
             <button
               type="button"
@@ -775,7 +906,7 @@ export function SqlPractice({
             <div className="ss-tree">
               <div className="ss-tree-db">
                 <IconDatabase size={13} />
-                <span>{PRACTICE_DATABASES[dbId].shortName}</span>
+                <span>{customDb ? customDb.shortName : PRACTICE_DATABASES[dbId].shortName}</span>
               </div>
               <div className="ss-tree-schema">
                 <span>main</span>
@@ -875,7 +1006,11 @@ export function SqlPractice({
           </aside>
 
           {/* Right Split: Editor + Results */}
-          <div className="ss-workspace">
+          <div
+            className="ss-workspace"
+            ref={workspaceRef}
+            style={{ '--ss-editor-pct': `${editorPct}%` } as React.CSSProperties}
+          >
             <section className="ss-editor-pane">
               <div className="ss-tabs" role="tablist" aria-label="SQL worksheets">
                 {worksheets.map((ws) => (
@@ -1013,6 +1148,32 @@ export function SqlPractice({
               </div>
             </section>
 
+            <div
+              className={`ss-split-handle ${isResizing ? 'is-dragging' : ''}`}
+              role="separator"
+              aria-orientation="horizontal"
+              aria-label="Resize SQL editor and results pane"
+              aria-valuemin={22}
+              aria-valuemax={76}
+              aria-valuenow={Math.round(editorPct)}
+              tabIndex={0}
+              title="Drag to resize editor & terminal · Double-click to reset"
+              onPointerDown={handleSplitPointerDown}
+              onDoubleClick={() => setEditorPct(44)}
+              onKeyDown={(e) => {
+                if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  setEditorPct((p) => Math.max(22, p - 4));
+                } else if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  setEditorPct((p) => Math.min(76, p + 4));
+                } else if (e.key === 'Home') {
+                  e.preventDefault();
+                  setEditorPct(44);
+                }
+              }}
+            />
+
             {/* Results Workbench */}
             <section className="ss-results-pane">
               <div className="ss-results-tabs" role="tablist" aria-label="Query output tabs">
@@ -1087,7 +1248,16 @@ export function SqlPractice({
                         onClick={handleDownloadCsv}
                       >
                         <IconDownload size={12} />
-                        Download CSV
+                        Export CSV
+                      </button>
+                      <button
+                        type="button"
+                        className="ss-tool-btn"
+                        disabled={!result || result.rows.length === 0}
+                        onClick={handleExportJson}
+                      >
+                        <IconDownload size={12} />
+                        Export JSON
                       </button>
                     </div>
                   </div>
@@ -1250,13 +1420,10 @@ export function SqlPractice({
                     <div className="ss-ch-grid">
                       {filteredGuide.map((item) => (
                         <article className="ss-guide-card" key={item.id}>
-                          <div className="ss-ch-top">
+                          <div className="ss-guide-head">
+                            <strong>{item.name}</strong>
                             <span className="ss-guide-cat">{item.category}</span>
-                            <span className="ss-ch-db">
-                              {PRACTICE_DATABASES[item.database].name}
-                            </span>
                           </div>
-                          <strong>{item.name}</strong>
                           <code className="ss-guide-syntax">{item.syntax}</code>
                           <small>{item.description}</small>
                           <div className="ss-guide-actions">

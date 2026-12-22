@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { customAuth, type CustomUser } from '../lib/customAuth';
+import { IconArrowLeft, IconEye } from './PortalIcons';
 
 type AuthPanelProps = {
   initialMode?: 'signin' | 'signup';
@@ -11,6 +12,7 @@ export function AuthPanel({ initialMode = 'signin', onAuthenticated }: AuthPanel
   const [fullName, setFullName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [message, setMessage] = useState('');
   const [loading, setLoading] = useState(false);
 
@@ -100,25 +102,30 @@ export function AuthPanel({ initialMode = 'signin', onAuthenticated }: AuthPanel
         </aside>
 
         <section className="v2-auth-form">
-          <div className="v2-auth-tabs" role="tablist" aria-label="Authentication mode">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'signin'}
-              className={mode === 'signin' ? 'is-active' : ''}
-              onClick={() => switchMode('signin')}
-            >
-              Sign in
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={mode === 'signup'}
-              className={mode === 'signup' ? 'is-active' : ''}
-              onClick={() => switchMode('signup')}
-            >
-              Sign up
-            </button>
+          <div className="v2-auth-topbar">
+            <div className="v2-auth-tabs" role="tablist" aria-label="Authentication mode">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'signin'}
+                className={mode === 'signin' ? 'is-active' : ''}
+                onClick={() => switchMode('signin')}
+              >
+                Sign in
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={mode === 'signup'}
+                className={mode === 'signup' ? 'is-active' : ''}
+                onClick={() => switchMode('signup')}
+              >
+                Sign up
+              </button>
+            </div>
+            <a className="v2-auth-home" href="#top">
+              <IconArrowLeft size={14} /> Home
+            </a>
           </div>
 
           <div className="v2-auth-heading">
@@ -126,7 +133,7 @@ export function AuthPanel({ initialMode = 'signin', onAuthenticated }: AuthPanel
             <h2>{mode === 'signin' ? 'Welcome back' : 'Create your account'}</h2>
             <p>
               {mode === 'signin'
-                ? 'Sign in to continue your learning path.'
+                ? 'Sign in to access your courses, SQL Studio, and submissions.'
                 : 'Create your profile and request access to start learning.'}
             </p>
           </div>
@@ -157,16 +164,27 @@ export function AuthPanel({ initialMode = 'signin', onAuthenticated }: AuthPanel
               />
             </label>
             <label>
-              Password
-              <input
-                type="password"
-                minLength={mode === 'signup' ? 8 : 1}
-                required
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder={mode === 'signup' ? 'At least 8 characters' : 'Enter your password'}
-                autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
-              />
+              <span>Password</span>
+              <div className="v2-auth-pw-wrap">
+                <input
+                  type={showPassword ? 'text' : 'password'}
+                  minLength={mode === 'signup' ? 8 : 1}
+                  required
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder={mode === 'signup' ? 'At least 8 characters' : 'Enter your password'}
+                  autoComplete={mode === 'signup' ? 'new-password' : 'current-password'}
+                />
+                <button
+                  type="button"
+                  className="v2-auth-pw-toggle"
+                  onClick={() => setShowPassword((prev) => !prev)}
+                  aria-label={showPassword ? 'Hide password' : 'Show password'}
+                >
+                  <IconEye size={15} />
+                  <span>{showPassword ? 'Hide' : 'Show'}</span>
+                </button>
+              </div>
             </label>
             {message && (
               <div className="v2-form-error" role="alert">

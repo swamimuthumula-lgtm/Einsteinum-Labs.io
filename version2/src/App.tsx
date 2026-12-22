@@ -13,7 +13,10 @@ import {
   getCustomToken,
   type CustomUser,
 } from './lib/customAuth';
-import { IconBook, IconChevronDown, IconClock } from './components/PortalIcons';
+import { getCachedUser, setCachedUser } from './lib/portalCache';
+import TiltStackScroll, { type TiltStackCard } from '@/components/ui/tilt-stack-scroll';
+
+const PART_ACCENTS = ['#0f9f9a', '#087f88', '#14b8a6', '#0d9488'];
 
 const phaseNames = ['Foundations', 'Core engineering', 'Applied systems', 'Production ready'];
 
@@ -78,21 +81,81 @@ function groupModules(modules: Course['modules']): ModuleGroup[] {
 }
 
 export default function App() {
-  const [user, setUser] = useState<CustomUser | null>(null);
+  const [user, setUser] = useState<CustomUser | null>(() =>
+    getCustomToken() ? getCachedUser() : null,
+  );
   const [hash, setHash] = useState(window.location.hash);
-  const [authLoading, setAuthLoading] = useState(() => Boolean(getCustomToken()));
+  const [authLoading, setAuthLoading] = useState(() =>
+    Boolean(getCustomToken()) && !getCachedUser(),
+  );
   const [selectedSlug, setSelectedSlug] = useState<Course['slug']>(DEFAULT_COURSE.slug);
   const [activePhase, setActivePhase] = useState<number | null>(0);
-  const [expandedModule, setExpandedModule] = useState<string | null>(
-    DEFAULT_COURSE.modules[0]?.id ?? null,
-  );
   const [showCourseDetails, setShowCourseDetails] = useState(true);
   const heroRef = useRef<HTMLElement>(null);
-  const bubbleRefs = useRef<Array<HTMLSpanElement | null>>([]);
+  const pillSlotRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const bubbleRefs = useRef<Array<HTMLButtonElement | null>>([]);
 
   const course = COURSES_DATA.find((item) => item.slug === selectedSlug) ?? DEFAULT_COURSE;
   const roadmap = useMemo(() => phases(course), [course]);
   const moduleGroups = useMemo(() => groupModules(course.modules), [course]);
+
+  const tiltPartCards = useMemo<TiltStackCard[]>(() => {
+    const groups =
+      moduleGroups.length > 1
+        ? moduleGroups.map((g, idx) => ({
+            key: g.key,
+            kicker: g.partLabel ?? `Part ${idx + 1}`,
+            title: g.sectionGroup ?? g.partLabel ?? course.title,
+            modules: g.modules,
+          }))
+        : roadmap.map((stage, idx) => ({
+            key: `phase-${idx}`,
+            kicker: `Phase ${String(idx + 1).padStart(2, '0')}`,
+            title: phaseNames[idx] ?? `Phase ${idx + 1}`,
+            modules: stage,
+          }));
+
+    return groups.map((group, idx) => {
+      const firstMod = group.modules[0]?.moduleNumber ?? 1;
+      const lastMod = group.modules[group.modules.length - 1]?.moduleNumber ?? firstMod;
+      const totalTopics = group.modules.reduce((sum, m) => sum + m.topics.length, 0);
+      const milestones = group.modules
+        .map((m) => m.projectHeadline)
+        .filter((p): p is string => Boolean(p))
+        .slice(0, 3);
+
+      return {
+        title: group.title,
+        kicker: `${group.kicker} · Modules ${String(firstMod).padStart(2, '0')}–${String(lastMod).padStart(2, '0')}`,
+        description:
+          group.modules[0]?.description ??
+          `Master ${group.modules.length} core modules in ${course.title}.`,
+        tags: milestones.length > 0 ? milestones : group.modules.map((m) => m.duration).slice(0, 3),
+        modules: group.modules.map((m) => ({
+          number: `M${String(m.moduleNumber).padStart(2, '0')}`,
+          title: m.title,
+          duration: m.duration,
+          description: m.description,
+          topics: m.topics.map((t) => ({
+            id: t.id,
+            title: t.title,
+            duration: t.duration,
+            summary: t.summary,
+            keyTakeaways: t.keyTakeaways,
+            handsOnLab: t.handsOnLab,
+          })),
+          project: m.projectHeadline,
+        })),
+        price: `${totalTopics} Topics`,
+        priceNote: `${group.modules.length} module${group.modules.length === 1 ? '' : 's'}`,
+        cta: 'Ask about this part',
+        href: '#apply',
+        onCtaClick: () =>
+          document.getElementById('apply')?.scrollIntoView({ behavior: 'smooth' }),
+        accent: PART_ACCENTS[idx % PART_ACCENTS.length],
+      };
+    });
+  }, [course.title, moduleGroups, roadmap]);
   const portalView = PORTAL_HASH_TO_VIEW[hash] ?? null;
   const isAuthRoute = hash === '#login' || hash === '#signup';
   const isPendingRoute = hash === '#pending';
@@ -119,6 +182,7 @@ export default function App() {
       try {
         const { user: currentUser } = await customAuth('me', { token });
         if (cancelled) return;
+        setCachedUser(currentUser ?? null);
         setUser(currentUser ?? null);
       } catch {
         clearCustomSession();
@@ -148,49 +212,89 @@ export default function App() {
 
   useEffect(() => {
     if (!isLanding) return;
-    const updateBubbles = () => {
+    let rafId = 0;
+
+    const updatePills = () => {
+      rafId = 0;
       const hero = heroRef.current;
+      const programsEl = document.getElementById('programs');
+      const trackGrid = programsEl?.querySelector<HTMLElement>('.v2-track-grid') ?? null;
       const cards = Array.from(document.querySelectorAll<HTMLElement>('.v2-track'));
-      if (!hero || cards.length < 3) return;
-      const progress = Math.min(
-        1,
-        Math.max(0, window.scrollY / Math.max(1, hero.offsetHeight * 0.78)),
-      );
-      const landingProgress = Math.min(1, Math.max(0, (progress - 0.52) / 0.48));
-      const orbitProgress = Math.min(1, progress / 0.52);
-      const pillWidth = Math.min(window.innerWidth * 0.22, 250);
-      const pillGap = Math.min(window.innerWidth * 0.025, 26);
-      const pillStart = (window.innerWidth - (pillWidth * 3 + pillGap * 2)) / 2;
-      bubbleRefs.current.forEach((bubble, index) => {
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      const enableScrollFlight = !reducedMotion && window.innerWidth > 900;
+
+      if (!hero || !programsEl || !trackGrid || cards.length < 3 || !enableScrollFlight) {
+        bubbleRefs.current.forEach((pill) => {
+          if (!pill) return;
+          pill.style.transform = '';
+          pill.style.opacity = '';
+          pill.style.pointerEvents = '';
+        });
+        cards.forEach((card) => card.classList.add('is-revealed'));
+        return;
+      }
+
+      const gridTopAtRest =
+        trackGrid.getBoundingClientRect().top + window.scrollY;
+      const targetGridViewportTop = Math.max(220, window.innerHeight * 0.48);
+      const scrollSpan = Math.max(280, gridTopAtRest - targetGridViewportTop);
+      const progress = Math.min(1, Math.max(0, window.scrollY / scrollSpan));
+      const ease =
+        progress < 0.5
+          ? 4 * progress * progress * progress
+          : 1 - Math.pow(-2 * progress + 2, 3) / 2;
+
+      if (progress > 0.25) {
+        programsEl.classList.add('is-visible');
+      }
+
+      bubbleRefs.current.forEach((pill, index) => {
+        const slot = pillSlotRefs.current[index];
         const card = cards[index];
-        if (!bubble || !card) return;
-        const target = card.getBoundingClientRect();
-        card.classList.toggle('is-revealed', landingProgress > 0.2);
-        const orbitX = pillStart + index * (pillWidth + pillGap);
-        const orbitY = 188 + Math.sin(orbitProgress * Math.PI * 5 + index * 1.8) * 10;
-        const landingX = target.left + 30;
-        const landingY = target.top + 30;
-        const x = orbitX + (landingX - orbitX) * landingProgress;
-        const y = orbitY + (landingY - orbitY) * landingProgress;
-        bubble.style.transform = `translate3d(${x}px, ${y}px, 0) scale(${1 - landingProgress * 0.18})`;
-        bubble.style.opacity = String(
-          Math.min(1, progress / 0.08) * (1 - Math.max(0, landingProgress - 0.82) / 0.18),
-        );
+        if (!pill || !slot || !card) return;
+
+        card.classList.toggle('is-revealed', progress > 0.42);
+
+        if (progress <= 0.002) {
+          pill.style.transform = 'translate3d(0px, 0px, 0) scale(1)';
+          pill.style.opacity = '1';
+          pill.style.pointerEvents = 'auto';
+          return;
+        }
+
+        const slotRect = slot.getBoundingClientRect();
+        const targetRect = card.getBoundingClientRect();
+        const dx = (targetRect.left + 22 - slotRect.left) * ease;
+        const dy =
+          (targetRect.top + 22 - slotRect.top) * ease - Math.sin(ease * Math.PI) * 14;
+        const scale = 1 - ease * 0.08;
+        const fade = progress <= 0.78 ? 1 : Math.max(0, 1 - (progress - 0.78) / 0.22);
+
+        pill.style.transform = `translate3d(${dx.toFixed(1)}px, ${dy.toFixed(1)}px, 0) scale(${scale.toFixed(3)})`;
+        pill.style.opacity = fade.toFixed(3);
+        pill.style.pointerEvents = progress > 0.12 ? 'none' : 'auto';
       });
     };
-    updateBubbles();
-    window.addEventListener('scroll', updateBubbles, { passive: true });
-    window.addEventListener('resize', updateBubbles);
+
+    const scheduleUpdate = () => {
+      if (rafId) return;
+      rafId = window.requestAnimationFrame(updatePills);
+    };
+
+    updatePills();
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', scheduleUpdate);
     return () => {
-      window.removeEventListener('scroll', updateBubbles);
-      window.removeEventListener('resize', updateBubbles);
+      if (rafId) window.cancelAnimationFrame(rafId);
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', scheduleUpdate);
     };
   }, [isLanding]);
 
   const handleSignOut = useCallback(() => {
     const token = getCustomToken();
     if (token) {
-      void customAuth('logout', { token }).catch(() => {});
+      void customAuth('logout', { token }).catch(() => { });
     }
     clearCustomSession();
     setUser(null);
@@ -198,6 +302,7 @@ export default function App() {
   }, []);
 
   const handleAuthenticated = useCallback((nextUser: CustomUser) => {
+    setCachedUser(nextUser);
     setUser(nextUser);
     setAuthLoading(false);
   }, []);
@@ -276,7 +381,6 @@ export default function App() {
             {hasProjects ? 'Projects' : 'Curriculum'}
           </a>
           <a href="#apply">Talk to an advisor</a>
-          <a href="#portal">Portal</a>
         </nav>
         <div className="v2-nav-auth">
           <a href={user ? '#portal' : '#login'}>{user ? 'Portal' : 'Sign in'}</a>
@@ -288,18 +392,6 @@ export default function App() {
 
       <main id="top">
         <section ref={heroRef} className="v2-hero">
-          <div className="v2-course-bubbles" aria-hidden="true">
-            {SORTED_COURSES.map((item, index) => (
-              <span
-                key={item.slug}
-                ref={(node) => {
-                  bubbleRefs.current[index] = node;
-                }}
-              >
-                {item.title}
-              </span>
-            ))}
-          </div>
           <div className="v2-hero-glow" aria-hidden="true" />
           <div className="v2-eyebrow">
             <i /> Career-ready data &amp; AI programs
@@ -338,6 +430,49 @@ export default function App() {
               <strong>{TOTAL_TOPICS}+</strong> hands-on topics
             </span>
           </div>
+          <div className="v2-hero-pills" aria-label="Available learning tracks">
+            {SORTED_COURSES.map((item, index) => (
+              <div
+                key={item.slug}
+                ref={(node) => {
+                  pillSlotRefs.current[index] = node;
+                }}
+                className="v2-hero-pill-slot"
+                style={{ animationDelay: `${index * 80}ms` }}
+              >
+                <button
+                  type="button"
+                  ref={(node) => {
+                    bubbleRefs.current[index] = node;
+                  }}
+                  className={`v2-hero-pill ${item.slug === selectedSlug ? 'is-selected' : ''}`}
+                  onClick={() => {
+                    setSelectedSlug(item.slug);
+                    setActivePhase(0);
+                    window.setTimeout(
+                      () =>
+                        document
+                          .getElementById('programs')
+                          ?.scrollIntoView({ behavior: 'smooth', block: 'start' }),
+                      60,
+                    );
+                  }}
+                >
+                  <span className="v2-hero-pill-num">0{index + 1}</span>
+                  <span className="v2-hero-pill-copy">
+                    <strong>{item.title}</strong>
+                    <small>{item.duration}</small>
+                  </span>
+                  <span className="v2-hero-pill-arrow" aria-hidden="true">
+                    ↗
+                  </span>
+                </button>
+              </div>
+            ))}
+          </div>
+          <div className="v2-hero-connector" aria-hidden="true">
+            <span className="v2-hero-connector-line" />
+          </div>
         </section>
 
         <section id="programs" className="v2-section v2-programs">
@@ -362,7 +497,6 @@ export default function App() {
                 onClick={() => {
                   setSelectedSlug(item.slug);
                   setActivePhase(0);
-                  setExpandedModule(item.modules[0]?.id ?? null);
                   window.setTimeout(
                     () =>
                       document
@@ -380,6 +514,9 @@ export default function App() {
                 <b>Open path ↗</b>
               </button>
             ))}
+          </div>
+          <div className="v2-hero-connector" aria-hidden="true">
+            <span className="v2-hero-connector-line" />
           </div>
         </section>
 
@@ -457,108 +594,23 @@ export default function App() {
               </div>
             </div>
           </div>
+          <div className="v2-hero-connector" aria-hidden="true">
+            <span className="v2-hero-connector-line" />
+          </div>
         </section>
 
         {showCourseDetails && (
-          <section id="course-details" className="v2-section v2-details">
-            <div className="v2-details-heading">
-              <div>
-                <div className="v2-section-kicker">03 / Course details</div>
-                <div className="v2-section-heading">
-                  <h2>
-                    Every module.
-                    <br />
-                    <em>Clearly mapped.</em>
-                  </h2>
-                  <p>
-                    Open a module to see its project milestone, topics, and the practical skills
-                    covered in the selected course.
-                  </p>
-                </div>
-              </div>
-              <button
-                type="button"
-                className="v2-collapse-details"
-                onClick={() => setShowCourseDetails(false)}
-              >
-                Collapse details −
-              </button>
-            </div>
-            <div className="v2-module-groups">
-              {moduleGroups.map((group) => (
-                <div className="v2-module-group" key={group.key}>
-                  {(group.partLabel || group.sectionGroup) && (
-                    <div className="v2-module-group-head">
-                      <span className="v2-module-part">{group.partLabel}</span>
-                      <strong className="v2-module-section">{group.sectionGroup}</strong>
-                    </div>
-                  )}
-                  <div className="v2-module-list">
-                    {group.modules.map((module) => {
-                      const open = expandedModule === module.id;
-                      return (
-                        <article key={module.id} className={`v2-module ${open ? 'is-open' : ''}`}>
-                          <button
-                            type="button"
-                            className="v2-module-trigger"
-                            onClick={() => setExpandedModule(open ? null : module.id)}
-                            aria-expanded={open}
-                          >
-                            <span className="v2-module-number">
-                              {String(module.moduleNumber).padStart(2, '0')}
-                            </span>
-                            <span className="v2-module-name">
-                              <strong>{module.title}</strong>
-                              <small>{module.description}</small>
-                            </span>
-                            <span className="v2-module-meta">
-                              <span className="v2-module-pill">
-                                <IconClock size={13} />
-                                {module.duration}
-                              </span>
-                              <span className="v2-module-pill">
-                                <IconBook size={13} />
-                                {module.topics.length} topic{module.topics.length === 1 ? '' : 's'}
-                              </span>
-                              <i className={`v2-module-chevron ${open ? 'is-open' : ''}`}>
-                                <IconChevronDown size={15} />
-                              </i>
-                            </span>
-                          </button>
-                          {open && (
-                            <div className="v2-module-body">
-                              {module.projectHeadline && (
-                                <div className="v2-project-note">
-                                  <small>Project milestone</small>
-                                  <strong>{module.projectHeadline}</strong>
-                                </div>
-                              )}
-                              <div className="v2-topic-preview">
-                                {module.topics.map((topic) => (
-                                  <span key={topic.id}>{topic.title}</span>
-                                ))}
-                              </div>
-                              <button
-                                type="button"
-                                className="v2-open-module"
-                                onClick={() =>
-                                  document
-                                    .getElementById('apply')
-                                    ?.scrollIntoView({ behavior: 'smooth' })
-                                }
-                              >
-                                Ask about this module ↗
-                              </button>
-                            </div>
-                          )}
-                        </article>
-                      );
-                    })}
-                  </div>
-                </div>
-              ))}
-            </div>
-          </section>
+          <TiltStackScroll
+            key={course.slug}
+            id="course-details"
+            eyebrow="03 / Course details"
+            heading={`${course.title} — parts & topics`}
+            cards={tiltPartCards}
+            height="100svh"
+            snap={false}
+            nextSectionId={hasProjects ? 'projects' : 'outcomes'}
+            nextSectionLabel={hasProjects ? '04 / Build the work' : 'Next section'}
+          />
         )}
 
         {course.projects && course.projects.length > 0 && (

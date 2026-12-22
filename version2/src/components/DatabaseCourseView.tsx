@@ -9,6 +9,13 @@ import {
 } from '../lib/customAuth';
 import { CurriculumVideo, type CurriculumVideoTopic } from './CurriculumVideo';
 import { CourseEditorModal, ModuleEditorModal, TopicEditorModal } from './TopicEditorModal';
+import { PortalCourseSkeleton, PortalListSkeleton } from './PortalSkeleton';
+import {
+  getPortalCache,
+  invalidatePortalCache,
+  setPortalCache,
+  type CachedCourseCatalog,
+} from '../lib/portalCache';
 import {
   IconArrowLeft,
   IconCheck,
@@ -108,37 +115,70 @@ export function DatabaseCourseView({
     let cancelled = false;
 
     const loadCatalog = async () => {
+      const cachedCatalog = catalogTick === 0 ? getPortalCache<CachedCourseCatalog>('courses') : null;
+      const cachedEnrollments =
+        catalogTick === 0 && user.role !== 'admin'
+          ? getPortalCache<StudentEnrollment[]>(`enrollments:${user.id}`)
+          : [];
+
+      if (cachedCatalog && (user.role === 'admin' || cachedEnrollments !== null)) {
+        const activeEnrollments = cachedEnrollments ?? [];
+        const enrolledIds = new Set(activeEnrollments.map((e) => e.course_id));
+        const visibleCourses =
+          user.role === 'admin' || activeEnrollments.length === 0
+            ? (cachedCatalog as CourseRow[])
+            : (cachedCatalog as CourseRow[]).filter((course) => enrolledIds.has(course.id));
+        setEnrollments(activeEnrollments);
+        setCourses(visibleCourses);
+        setSelectedCourseId((current) => {
+          if (current && visibleCourses.some((c) => c.id === current)) return current;
+          const defaultCourse =
+            visibleCourses.find((c) => c.slug === 'snowflake') ?? visibleCourses[0];
+          return defaultCourse?.id ?? '';
+        });
+        setLoadingCourses(false);
+        return;
+      }
+
       setLoadingCourses(true);
       setError('');
       setNotice('');
 
       try {
         const token = getCustomToken();
-        let activeEnrollments: StudentEnrollment[] = [];
+        const enrollmentPromise: Promise<StudentEnrollment[]> =
+          token && user.role !== 'admin'
+            ? customAuth('student.listEnrollments', { token })
+                .then((res) => {
+                  const list = res.enrollments ?? [];
+                  setPortalCache(`enrollments:${user.id}`, list);
+                  return list;
+                })
+                .catch((err) => {
+                  if (err instanceof CustomAuthError && err.status === 401) {
+                    throw err;
+                  }
+                  if (!cancelled) {
+                    setNotice('Enrollment tracking is not active yet — showing the published catalog.');
+                  }
+                  return [];
+                })
+            : Promise.resolve([]);
 
-        if (token && user.role !== 'admin') {
-          try {
-            const res = await customAuth('student.listEnrollments', { token });
-            activeEnrollments = res.enrollments ?? [];
-          } catch (err) {
-            if (err instanceof CustomAuthError && err.status === 401) {
-              if (!cancelled) onAuthExpired();
-              return;
-            }
-            if (!cancelled) {
-              setNotice('Enrollment tracking is not active yet — showing the published catalog.');
-            }
-          }
-        }
-
-        const { data: allCourses, error: coursesError } = await supabase
+        const coursesPromise = supabase
           .from('courses')
           .select('id,slug,title,level,duration,tagline,overview,prerequisites')
           .order('title');
 
-        if (coursesError) throw coursesError;
+        const [activeEnrollments, coursesRes] = await Promise.all([
+          enrollmentPromise,
+          coursesPromise,
+        ]);
 
-        const catalog = (allCourses ?? []) as CourseRow[];
+        if (coursesRes.error) throw coursesRes.error;
+
+        const catalog = (coursesRes.data ?? []) as CourseRow[];
+        setPortalCache('courses', catalog);
         const enrolledIds = new Set(activeEnrollments.map((e) => e.course_id));
         const visibleCourses =
           user.role === 'admin' || activeEnrollments.length === 0
@@ -156,6 +196,10 @@ export function DatabaseCourseView({
           });
         }
       } catch (err) {
+        if (err instanceof CustomAuthError && err.status === 401) {
+          if (!cancelled) onAuthExpired();
+          return;
+        }
         if (!cancelled) {
           setError(err instanceof Error ? err.message : 'Unable to load courses.');
         }
@@ -168,26 +212,87 @@ export function DatabaseCourseView({
     return () => {
       cancelled = true;
     };
-  }, [catalogTick, onAuthExpired, user.role]);
+  }, [catalogTick, onAuthExpired, user.id, user.role]);
 
   useEffect(() => {
     if (!selectedCourseId) return;
     let cancelled = false;
 
     const loadCourseContent = async () => {
+      const contentCacheKey = `courseContent:${selectedCourseId}`;
+      const cachedContent =
+        reloadTick === 0
+          ? getPortalCache<{
+              modules: ModuleRow[];
+              topicsByModule: Record<string, TopicRow[]>;
+              completedIds: string[];
+            }>(contentCacheKey)
+          : null;
+
+      if (cachedContent) {
+        setModules(cachedContent.modules);
+        setTopicsByModule(cachedContent.topicsByModule);
+        setCompletedIds(new Set(cachedContent.completedIds));
+        const nextModId = pendingModuleIdRef.current;
+        pendingModuleIdRef.current = null;
+        const nextTopicId = pendingTopicIdRef.current;
+        pendingTopicIdRef.current = null;
+        if (nextTopicId) {
+          const matched =
+            Object.values(cachedContent.topicsByModule)
+              .flat()
+              .find((t) => t.id === nextTopicId) ?? null;
+          setSelectedTopic(matched);
+        } else {
+          setSelectedTopic(null);
+          const fallbackModId =
+            (nextModId && cachedContent.modules.some((m) => m.id === nextModId) ? nextModId : null) ??
+            cachedContent.modules[0]?.id ??
+            null;
+          setOpenModuleIds(new Set(fallbackModId ? [fallbackModId] : []));
+          setSidebarOpenModules(new Set(fallbackModId ? [fallbackModId] : []));
+        }
+        setLoadingContent(false);
+        return;
+      }
+
       setLoadingContent(true);
       setError('');
       setProgressMessage('');
 
       try {
-        const { data: modData, error: modError } = await supabase
-          .from('course_modules')
-          .select('id,course_id,module_number,title,duration,description,project_headline')
-          .eq('course_id', selectedCourseId)
-          .order('module_number');
+        const enrollment = enrollments.find((e) => e.course_id === selectedCourseId);
+        const token = getCustomToken();
 
-        if (modError) throw modError;
-        const courseModules = (modData ?? []) as ModuleRow[];
+        const progressPromise: Promise<Set<string>> =
+          enrollment && token
+            ? customAuth('student.listProgress', {
+                token,
+                enrollmentId: enrollment.id,
+              })
+                .then((res) => {
+                  const done = new Set<string>();
+                  if (Array.isArray(res.progress)) {
+                    for (const row of res.progress) {
+                      if (row.completed_at) done.add(row.topic_id);
+                    }
+                  }
+                  return done;
+                })
+                .catch(() => new Set<string>())
+            : Promise.resolve(new Set<string>());
+
+        const [modRes, done] = await Promise.all([
+          supabase
+            .from('course_modules')
+            .select('id,course_id,module_number,title,duration,description,project_headline')
+            .eq('course_id', selectedCourseId)
+            .order('module_number'),
+          progressPromise,
+        ]);
+
+        if (modRes.error) throw modRes.error;
+        const courseModules = (modRes.data ?? []) as ModuleRow[];
 
         const grouped: Record<string, TopicRow[]> = {};
         if (courseModules.length > 0) {
@@ -205,24 +310,11 @@ export function DatabaseCourseView({
           }
         }
 
-        const enrollment = enrollments.find((e) => e.course_id === selectedCourseId);
-        const token = getCustomToken();
-        const done = new Set<string>();
-        if (enrollment && token) {
-          try {
-            const res = await customAuth('student.listProgress', {
-              token,
-              enrollmentId: enrollment.id,
-            });
-            if (Array.isArray(res.progress)) {
-              for (const row of res.progress) {
-                if (row.completed_at) done.add(row.topic_id);
-              }
-            }
-          } catch {
-            // Non-blocking until student.listProgress is deployed.
-          }
-        }
+        setPortalCache(contentCacheKey, {
+          modules: courseModules,
+          topicsByModule: grouped,
+          completedIds: [...done],
+        });
 
         if (!cancelled) {
           setModules(courseModules);
@@ -528,12 +620,16 @@ export function DatabaseCourseView({
             onClose={() => setTopicModal(null)}
             onAuthExpired={onAuthExpired}
             onSaved={(savedId) => {
+              invalidatePortalCache('courseContent:');
+              invalidatePortalCache('overview:');
               setTopicModal(null);
               pendingTopicIdRef.current = savedId || selectedTopic.id;
               setProgressMessage('Topic saved successfully.');
               setReloadTick((t) => t + 1);
             }}
             onDeleted={() => {
+              invalidatePortalCache('courseContent:');
+              invalidatePortalCache('overview:');
               setTopicModal(null);
               setSelectedTopic(null);
               setReloadTick((t) => t + 1);
@@ -571,9 +667,7 @@ export function DatabaseCourseView({
       )}
 
       {loadingCourses ? (
-        <section className="portal-panel">
-          <p className="portal-muted">Loading courses…</p>
-        </section>
+        <PortalCourseSkeleton />
       ) : courses.length === 0 ? (
         <section className="portal-panel">
           <h2>No courses available yet</h2>
@@ -712,7 +806,7 @@ export function DatabaseCourseView({
             )}
 
             {loadingContent ? (
-              <p className="portal-empty-note">Loading modules and topics…</p>
+              <PortalListSkeleton rows={4} label="Loading modules and topics…" />
             ) : modules.length === 0 ? (
               <div className="sub-empty">
                 <span className="portal-resource-empty-icon">
@@ -920,11 +1014,15 @@ export function DatabaseCourseView({
               onClose={() => setTopicModal(null)}
               onAuthExpired={onAuthExpired}
               onSaved={(savedId) => {
+                invalidatePortalCache('courseContent:');
+                invalidatePortalCache('overview:');
                 setTopicModal(null);
                 pendingTopicIdRef.current = savedId || null;
                 setReloadTick((t) => t + 1);
               }}
               onDeleted={() => {
+                invalidatePortalCache('courseContent:');
+                invalidatePortalCache('overview:');
                 setTopicModal(null);
                 setSelectedTopic(null);
                 setReloadTick((t) => t + 1);
@@ -941,11 +1039,15 @@ export function DatabaseCourseView({
               onClose={() => setModuleModal(null)}
               onAuthExpired={onAuthExpired}
               onSaved={(savedModId) => {
+                invalidatePortalCache('courseContent:');
+                invalidatePortalCache('overview:');
                 setModuleModal(null);
                 pendingModuleIdRef.current = savedModId || null;
                 setReloadTick((t) => t + 1);
               }}
               onDeleted={() => {
+                invalidatePortalCache('courseContent:');
+                invalidatePortalCache('overview:');
                 setModuleModal(null);
                 setReloadTick((t) => t + 1);
               }}
@@ -958,6 +1060,8 @@ export function DatabaseCourseView({
               onClose={() => setShowCourseModal(false)}
               onAuthExpired={onAuthExpired}
               onSaved={() => {
+                invalidatePortalCache('courses');
+                invalidatePortalCache('overview:');
                 setShowCourseModal(false);
                 setCatalogTick((t) => t + 1);
               }}
