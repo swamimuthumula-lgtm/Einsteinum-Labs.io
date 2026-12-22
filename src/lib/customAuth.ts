@@ -1,3 +1,5 @@
+import { invalidatePortalCache, setCachedUser } from './portalCache';
+
 const endpoint = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/custom-auth`;
 const TOKEN_KEY = 'custom-auth-token';
 
@@ -128,6 +130,8 @@ export function getCustomToken(): string | null {
 
 export function clearCustomSession(): void {
   localStorage.removeItem(TOKEN_KEY);
+  setCachedUser(null);
+  invalidatePortalCache();
 }
 
 export async function customAuth(

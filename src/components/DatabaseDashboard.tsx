@@ -9,6 +9,12 @@ import {
   type SubmissionRecord,
 } from '../lib/customAuth';
 import type { PortalView } from './PortalShell';
+import { PortalListSkeleton } from './PortalSkeleton';
+import {
+  getPortalCache,
+  setPortalCache,
+  type CachedOverviewSummary,
+} from '../lib/portalCache';
 import {
   IconArrowRight,
   IconBook,
@@ -62,23 +68,53 @@ function getInitials(name: string | null, email: string | null): string {
 
 export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseDashboardProps) {
   const isAdmin = user.role === 'admin';
-  const [loading, setLoading] = useState(true);
+  const cacheKey = `overview:${user.id}`;
+  const [loading, setLoading] = useState(() => !getPortalCache<CachedOverviewSummary>(cacheKey));
   const [error, setError] = useState('');
-  const [courses, setCourses] = useState<CourseSummary[]>([]);
-  const [totalModules, setTotalModules] = useState(0);
-  const [totalTopics, setTotalTopics] = useState(0);
-  const [users, setUsers] = useState<AdminUserRecord[]>([]);
-  const [submissions, setSubmissions] = useState<SubmissionRecord[]>([]);
+  const [courses, setCourses] = useState<CourseSummary[]>(
+    () => getPortalCache<CachedOverviewSummary>(cacheKey)?.courses ?? [],
+  );
+  const [totalModules, setTotalModules] = useState(
+    () => getPortalCache<CachedOverviewSummary>(cacheKey)?.totalModules ?? 0,
+  );
+  const [totalTopics, setTotalTopics] = useState(
+    () => getPortalCache<CachedOverviewSummary>(cacheKey)?.totalTopics ?? 0,
+  );
+  const [users, setUsers] = useState<AdminUserRecord[]>(
+    () => getPortalCache<CachedOverviewSummary>(cacheKey)?.users ?? [],
+  );
+  const [submissions, setSubmissions] = useState<SubmissionRecord[]>(
+    () => getPortalCache<CachedOverviewSummary>(cacheKey)?.submissions ?? [],
+  );
 
   useEffect(() => {
+    if (getPortalCache<CachedOverviewSummary>(cacheKey)) {
+      return;
+    }
     let cancelled = false;
 
     const load = async () => {
       try {
-        const [coursesRes, modulesRes, topicsRes] = await Promise.all([
+        const token = getCustomToken();
+        const [coursesRes, modulesRes, topicsRes, usersAttempt, subsAttempt] = await Promise.all([
           supabase.from('courses').select('id, slug, title, level, duration').order('title'),
           supabase.from('course_modules').select('id, course_id'),
           supabase.from('course_topics').select('id, module_id'),
+          token && isAdmin
+            ? customAuth('admin.listUsers', { token, filter: 'all' }).then(
+                (val) => ({ ok: true as const, val }),
+                (err: unknown) => ({ ok: false as const, err }),
+              )
+            : Promise.resolve({ ok: true as const, val: null }),
+          token
+            ? (isAdmin
+                ? customAuth('admin.listSubmissions', { token, filter: 'all' })
+                : customAuth('student.listSubmissions', { token })
+              ).then(
+                (val) => ({ ok: true as const, val }),
+                (err: unknown) => ({ ok: false as const, err }),
+              )
+            : Promise.resolve({ ok: true as const, val: null }),
         ]);
 
         if (coursesRes.error || modulesRes.error || topicsRes.error) {
@@ -111,40 +147,34 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
           topicCount: topicCountByCourse.get(c.id) ?? 0,
         }));
 
-        const token = getCustomToken();
-        let nextUsers: AdminUserRecord[] = [];
-        let nextSubmissions: SubmissionRecord[] = [];
-
-        if (token) {
-          const [usersAttempt, subsAttempt] = await Promise.allSettled([
-            isAdmin ? customAuth('admin.listUsers', { token, filter: 'all' }) : Promise.resolve(null),
-            isAdmin
-              ? customAuth('admin.listSubmissions', { token, filter: 'all' })
-              : customAuth('student.listSubmissions', { token }),
-          ]);
-
-          if (usersAttempt.status === 'fulfilled' && usersAttempt.value) {
-            nextUsers = usersAttempt.value.users ?? [];
-          } else if (
-            usersAttempt.status === 'rejected' &&
-            usersAttempt.reason instanceof CustomAuthError &&
-            usersAttempt.reason.status === 401
-          ) {
-            if (!cancelled) onAuthExpired();
-            return;
-          }
-
-          if (subsAttempt.status === 'fulfilled' && subsAttempt.value) {
-            nextSubmissions = subsAttempt.value.submissions ?? [];
-          } else if (
-            subsAttempt.status === 'rejected' &&
-            subsAttempt.reason instanceof CustomAuthError &&
-            subsAttempt.reason.status === 401
-          ) {
-            if (!cancelled) onAuthExpired();
-            return;
-          }
+        if (
+          !usersAttempt.ok &&
+          usersAttempt.err instanceof CustomAuthError &&
+          usersAttempt.err.status === 401
+        ) {
+          if (!cancelled) onAuthExpired();
+          return;
         }
+        if (
+          !subsAttempt.ok &&
+          subsAttempt.err instanceof CustomAuthError &&
+          subsAttempt.err.status === 401
+        ) {
+          if (!cancelled) onAuthExpired();
+          return;
+        }
+
+        const nextUsers = usersAttempt.ok && usersAttempt.val ? usersAttempt.val.users ?? [] : [];
+        const nextSubmissions =
+          subsAttempt.ok && subsAttempt.val ? subsAttempt.val.submissions ?? [] : [];
+
+        setPortalCache<CachedOverviewSummary>(cacheKey, {
+          courses: summaries,
+          totalModules: modRows.length,
+          totalTopics: topicRows.length,
+          users: nextUsers,
+          submissions: nextSubmissions,
+        });
 
         if (!cancelled) {
           setCourses(summaries);
@@ -167,7 +197,7 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
     return () => {
       cancelled = true;
     };
-  }, [isAdmin, onAuthExpired]);
+  }, [cacheKey, isAdmin, onAuthExpired]);
 
   const firstName = (user.full_name || user.email).trim().split(/\s+/)[0];
   const todayLabel = new Date().toLocaleDateString(undefined, {
@@ -232,8 +262,8 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
                 <IconUsers size={15} />
               </i>
             </div>
-            <strong>{loading ? '—' : users.length}</strong>
-            <small>{loading ? 'Loading…' : `${approvedUsersCount} approved accounts`}</small>
+            <strong>{loading ? <span className="portal-skel portal-skel-kpi" /> : users.length}</strong>
+            <small>{loading ? <span className="portal-skel portal-skel-sub" /> : `${approvedUsersCount} approved accounts`}</small>
           </button>
 
           <button type="button" className="ov-kpi-card" onClick={() => onNavigate('admin')}>
@@ -244,11 +274,11 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
               </i>
             </div>
             <strong className={pendingUsers.length > 0 ? 'is-amber' : ''}>
-              {loading ? '—' : pendingUsers.length}
+              {loading ? <span className="portal-skel portal-skel-kpi" /> : pendingUsers.length}
             </strong>
             <small>
               {loading
-                ? 'Loading…'
+                ? <span className="portal-skel portal-skel-sub" />
                 : pendingUsers.length > 0
                   ? 'Awaiting admin approval'
                   : 'All caught up'}
@@ -263,10 +293,10 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
               </i>
             </div>
             <strong className={openSubmissions.length > 0 ? 'is-blue' : ''}>
-              {loading ? '—' : openSubmissions.length}
+              {loading ? <span className="portal-skel portal-skel-kpi" /> : openSubmissions.length}
             </strong>
             <small>
-              {loading ? 'Loading…' : `${reviewedSubmissions.length} already reviewed`}
+              {loading ? <span className="portal-skel portal-skel-sub" /> : `${reviewedSubmissions.length} already reviewed`}
             </small>
           </button>
 
@@ -277,10 +307,10 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
                 <IconBook size={15} />
               </i>
             </div>
-            <strong>{loading ? '—' : courses.length}</strong>
+            <strong>{loading ? <span className="portal-skel portal-skel-kpi" /> : courses.length}</strong>
             <small>
               {loading
-                ? 'Loading…'
+                ? <span className="portal-skel portal-skel-sub" />
                 : `${plural(totalModules, 'module')} · ${plural(totalTopics, 'topic')}`}
             </small>
           </button>
@@ -294,8 +324,8 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
                 <IconBook size={15} />
               </i>
             </div>
-            <strong>{loading ? '—' : courses.length}</strong>
-            <small>{loading ? 'Loading…' : `${plural(totalModules, 'module')} published`}</small>
+            <strong>{loading ? <span className="portal-skel portal-skel-kpi" /> : courses.length}</strong>
+            <small>{loading ? <span className="portal-skel portal-skel-sub" /> : `${plural(totalModules, 'module')} published`}</small>
           </button>
 
           <button type="button" className="ov-kpi-card" onClick={() => onNavigate('course')}>
@@ -305,7 +335,7 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
                 <IconLayers size={15} />
               </i>
             </div>
-            <strong>{loading ? '—' : totalTopics}</strong>
+            <strong>{loading ? <span className="portal-skel portal-skel-kpi" /> : totalTopics}</strong>
             <small>Lessons &amp; hands-on labs</small>
           </button>
 
@@ -316,10 +346,10 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
                 <IconUpload size={15} />
               </i>
             </div>
-            <strong>{loading ? '—' : submissions.length}</strong>
+            <strong>{loading ? <span className="portal-skel portal-skel-kpi" /> : submissions.length}</strong>
             <small>
               {loading
-                ? 'Loading…'
+                ? <span className="portal-skel portal-skel-sub" />
                 : openSubmissions.length > 0
                   ? `${openSubmissions.length} awaiting review`
                   : 'Upload anytime'}
@@ -333,7 +363,7 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
                 <IconCheck size={15} />
               </i>
             </div>
-            <strong className="is-green">{loading ? '—' : reviewedSubmissions.length}</strong>
+            <strong className="is-green">{loading ? <span className="portal-skel portal-skel-kpi" /> : reviewedSubmissions.length}</strong>
             <small>With mentor feedback</small>
           </button>
         </div>
@@ -359,7 +389,7 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
               </div>
 
               {loading ? (
-                <p className="portal-empty-note">Loading submissions…</p>
+                <PortalListSkeleton rows={3} label="Loading submissions…" />
               ) : submissions.length === 0 ? (
                 <div className="ov-empty">
                   <IconFileText size={18} />
@@ -408,7 +438,7 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
               </div>
 
               {loading ? (
-                <p className="portal-empty-note">Loading requests…</p>
+                <PortalListSkeleton rows={3} label="Loading requests…" />
               ) : pendingUsers.length === 0 ? (
                 <div className="ov-empty">
                   <IconCheck size={18} />
@@ -455,7 +485,7 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
               </div>
 
               {loading ? (
-                <p className="portal-empty-note">Loading tracks…</p>
+                <PortalListSkeleton rows={3} label="Loading tracks…" />
               ) : (
                 <div className="ov-rows">
                   {courses.map((course) => (
@@ -498,7 +528,7 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
               </div>
 
               {loading ? (
-                <p className="portal-empty-note">Loading submissions…</p>
+                <PortalListSkeleton rows={3} label="Loading submissions…" />
               ) : submissions.length === 0 ? (
                 <div className="ov-empty">
                   <IconUpload size={18} />

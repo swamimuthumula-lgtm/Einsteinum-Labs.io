@@ -4068,3 +4068,287 @@ body {
     margin-right: 10px;
   }
 }
+
+
+/* Skeleton loading shimmer */
+@keyframes portalShimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
+}
+
+.portal-skel {
+  display: block;
+  border-radius: 7px;
+  background: linear-gradient(90deg, #e8eef1 25%, #f4f8fa 50%, #e8eef1 75%);
+  background-size: 200% 100%;
+  animation: portalShimmer 1.45s linear infinite;
+}
+
+.portal-skel-kpi {
+  width: 52px;
+  height: 28px;
+  margin: 4px 0 6px;
+  border-radius: 8px;
+}
+
+.portal-skel-sub {
+  width: 118px;
+  height: 12px;
+  border-radius: 6px;
+}
+
+.portal-skel-list {
+  display: grid;
+  gap: 10px;
+  padding: 14px 20px 18px;
+}
+
+.portal-skel-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 12px 14px;
+  border: 1px solid #edf2f4;
+  border-radius: 12px;
+  background: #fbfdfe;
+}
+
+.portal-skel-avatar {
+  width: 36px;
+  height: 36px;
+  border-radius: 10px;
+  flex-shrink: 0;
+}
+
+.portal-skel-copy {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: grid;
+  gap: 7px;
+}
+
+.portal-skel-title {
+  height: 14px;
+}
+
+.portal-skel-meta {
+  height: 11px;
+}
+
+.portal-skel-badge {
+  width: 74px;
+  height: 24px;
+  border-radius: 999px;
+  flex-shrink: 0;
+}
+
+.portal-skel-course {
+  display: grid;
+  gap: 16px;
+}
+
+.portal-skel-picker {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+}
+
+.portal-skel-picker-card {
+  display: grid;
+  gap: 10px;
+  padding: 16px 18px;
+  border: 1px solid var(--p-border);
+  border-radius: 14px;
+  background: var(--p-surface);
+}
+
+@media (max-width: 860px) {
+  .portal-skel-picker {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .portal-skel {
+    animation: none;
+  }
+}
+
+
+/* Professional Submissions Table, Course Filter, View Toggle & Export */
+.sub-toolbar-right {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sub-course-select {
+  height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--p-border);
+  border-radius: 9px;
+  background: var(--p-surface);
+  color: var(--p-ink);
+  font: inherit;
+  font-size: 13px;
+  max-width: 220px;
+}
+
+.sub-panel-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.sub-view-toggle {
+  display: inline-flex;
+  padding: 3px;
+  border: 1px solid var(--p-border);
+  border-radius: 9px;
+  background: var(--p-canvas);
+}
+
+.sub-view-toggle button {
+  padding: 5px 11px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--p-muted);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.sub-view-toggle button.is-active {
+  background: var(--p-surface);
+  color: var(--p-ink);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+}
+
+.sub-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+}
+
+.sub-table {
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  font-size: 13px;
+}
+
+.sub-table thead th {
+  padding: 11px 16px;
+  border-bottom: 1px solid var(--p-border);
+  background: #f8fbfc;
+  color: var(--p-muted);
+  font-family: var(--p-mono);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
+}
+
+.sub-table tbody td {
+  padding: 13px 16px;
+  border-bottom: 1px solid #edf2f4;
+  vertical-align: middle;
+}
+
+.sub-table tbody tr:last-child td {
+  border-bottom: 0;
+}
+
+.sub-table tbody tr:hover td {
+  background: #f9fcfc;
+}
+
+.sub-table th.is-right,
+.sub-table td.is-right {
+  text-align: right;
+}
+
+.sub-table-file {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  min-width: 210px;
+}
+
+.sub-table-file-copy,
+.sub-table-course,
+.sub-table-status,
+.sub-table-date {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+}
+
+.sub-table-file-copy strong,
+.sub-table-course strong {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--p-ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+
+.sub-table-file-copy small,
+.sub-table-course small,
+.sub-table-status small,
+.sub-table-date small {
+  font-size: 11.5px;
+  color: var(--p-muted);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 260px;
+}
+
+.sub-table-date span {
+  font-size: 12.5px;
+  font-weight: 500;
+  color: var(--p-ink);
+  white-space: nowrap;
+}
+
+.sub-table-actions {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+.sub-table-actions a {
+  text-decoration: none;
+}
+
+.sub-items.is-mobile-only {
+  display: none;
+}
+
+@media (max-width: 860px) {
+  .sub-table-wrap,
+  .sub-view-toggle {
+    display: none;
+  }
+  .sub-items.is-mobile-only {
+    display: grid;
+  }
+  .sub-toolbar-right {
+    width: 100%;
+  }
+  .sub-course-select {
+    flex: 1 1 160px;
+    max-width: none;
+  }
+}

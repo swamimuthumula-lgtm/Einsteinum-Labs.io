@@ -6,6 +6,7 @@ import {
   type AdminUserRecord,
 } from '../lib/customAuth';
 import { COURSES_DATA } from '../data/coursesData';
+import { PortalListSkeleton } from './PortalSkeleton';
 
 type Filter = 'pending' | 'approved' | 'rejected' | 'all';
 
@@ -193,7 +194,7 @@ export function AdminRequests({ onAuthExpired }: AdminRequestsProps) {
         </div>
 
         {loading ? (
-          <p className="portal-muted portal-empty-note">Loading learner requests…</p>
+          <PortalListSkeleton rows={4} label="Loading learner requests…" />
         ) : users.length === 0 ? (
           <p className="portal-muted portal-empty-note">
             {error ? 'Unable to display records until the error above is resolved.' : `No ${filter === 'all' ? '' : `${filter} `}accounts found.`}

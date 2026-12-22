@@ -510,7 +510,7 @@
 /* ---------- Right Workspace (Editor + Results) ---------- */
 .ss-workspace {
   display: grid;
-  grid-template-rows: minmax(210px, 44%) minmax(220px, 1fr);
+  grid-template-rows: minmax(170px, var(--ss-editor-pct, 44%)) 9px minmax(180px, 1fr);
   min-width: 0;
   min-height: 0;
 }
@@ -519,8 +519,45 @@
   display: flex;
   flex-direction: column;
   min-height: 0;
-  border-bottom: 1px solid var(--ss-border);
   background: var(--ss-editor-bg);
+}
+
+.ss-split-handle {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--ss-panel);
+  border-top: 1px solid var(--ss-border);
+  border-bottom: 1px solid var(--ss-border);
+  cursor: row-resize;
+  user-select: none;
+  touch-action: none;
+  transition: background 140ms ease, border-color 140ms ease;
+}
+
+.ss-split-handle::after {
+  content: '';
+  width: 44px;
+  height: 3px;
+  border-radius: 999px;
+  background: var(--ss-border-strong);
+  transition: background 140ms ease, width 140ms ease;
+}
+
+.ss-split-handle:hover,
+.ss-split-handle.is-dragging,
+.ss-split-handle:focus-visible {
+  background: rgba(13, 148, 136, 0.14);
+  border-color: var(--ss-accent-bright);
+  outline: none;
+}
+
+.ss-split-handle:hover::after,
+.ss-split-handle.is-dragging::after,
+.ss-split-handle:focus-visible::after {
+  width: 64px;
+  background: var(--ss-accent-bright);
 }
 
 /* Tabs */
@@ -1273,27 +1310,43 @@
 .ss-guide-card {
   display: flex;
   flex-direction: column;
-  gap: 6px;
-  padding: 12px;
+  gap: 8px;
+  padding: 13px 14px;
   border: 1px solid var(--ss-border);
-  border-radius: 8px;
+  border-radius: 10px;
   background: var(--ss-panel);
-  transition: border-color 140ms ease;
+  transition: border-color 140ms ease, transform 140ms ease;
 }
 
 .ss-guide-card:hover {
-  border-color: var(--ss-border-strong);
+  border-color: var(--ss-accent-bright);
+}
+
+.ss-guide-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ss-guide-head strong {
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--ss-text);
+  font-family: 'DM Mono', ui-monospace, monospace;
 }
 
 .ss-guide-cat {
   color: var(--ss-accent-bright);
+  background: rgba(13, 148, 136, 0.12);
+  border: 1px solid rgba(13, 148, 136, 0.28);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 10px;
   font-weight: 700;
-}
-
-.ss-guide-card strong {
-  font-size: 13px;
-  font-weight: 700;
-  color: var(--ss-text);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  white-space: nowrap;
 }
 
 .ss-guide-syntax {
@@ -1380,6 +1433,12 @@
   }
   .ss-workspace {
     grid-template-rows: minmax(220px, auto) minmax(300px, auto);
+  }
+  .ss-editor-pane {
+    border-bottom: 1px solid var(--ss-border);
+  }
+  .ss-split-handle {
+    display: none;
   }
   .ss-editor-toolbar {
     overflow-x: auto;

@@ -1,5 +1,12 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { supabase } from '../lib/supabase';
+import { PortalListSkeleton } from './PortalSkeleton';
+import {
+  getPortalCache,
+  invalidatePortalCache,
+  setPortalCache,
+  type CachedCourseCatalog,
+} from '../lib/portalCache';
 import {
   customAuth,
   CustomAuthError,
@@ -91,6 +98,8 @@ export function SubmissionsView({
 }: SubmissionsViewProps) {
   const isAdmin = user.role === 'admin';
   const [filter, setFilter] = useState<StatusFilter>('all');
+  const [courseFilter, setCourseFilter] = useState<string>('all');
+  const [viewMode, setViewMode] = useState<'table' | 'cards'>('table');
   const [searchQuery, setSearchQuery] = useState('');
   const [showSubmitModal, setShowSubmitModal] = useState(Boolean(initialFile));
   const [previewItem, setPreviewItem] = useState<SubmissionRecord | null>(null);
@@ -106,9 +115,15 @@ export function SubmissionsView({
   const [file, setFile] = useState<File | null>(initialFile);
   const [isDragging, setIsDragging] = useState(false);
 
-  const [submissions, setSubmissions] = useState<SubmissionRecord[]>([]);
+  const [submissions, setSubmissions] = useState<SubmissionRecord[]>(
+    () => getPortalCache<SubmissionRecord[]>(`submissions:${user.id}`) ?? [],
+  );
   const [refreshTick, setRefreshTick] = useState(0);
-  const [loadedKey, setLoadedKey] = useState('');
+  const [loadedKey, setLoadedKey] = useState(() =>
+    getPortalCache<SubmissionRecord[]>(`submissions:${user.id}`)
+      ? `${isAdmin ? 'admin' : 'student'}:0`
+      : '',
+  );
   const [submitting, setSubmitting] = useState(false);
   const [formError, setFormError] = useState('');
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -141,11 +156,23 @@ export function SubmissionsView({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [showSubmitModal]);
 
-  // Load courses catalog for cascading Course -> Module -> Topic selects.
+  // Load courses catalog only when the upload modal is opened.
   useEffect(() => {
+    if (!showSubmitModal) return;
     let cancelled = false;
 
     const loadCourses = async () => {
+      const cached = getPortalCache<CachedCourseCatalog>('courses');
+      if (cached && !cancelled) {
+        setCourses(cached);
+        setCourseId((curr) => {
+          if (curr && cached.some((c) => c.id === curr)) return curr;
+          const def = cached.find((c) => c.slug === 'snowflake') ?? cached[0];
+          return def?.id ?? '';
+        });
+        return;
+      }
+
       try {
         const { data: allCourses, error: err } = await supabase
           .from('courses')
@@ -156,7 +183,7 @@ export function SubmissionsView({
         if (!cancelled) {
           setCourses(list);
           const def = list.find((c) => c.slug === 'snowflake') ?? list[0];
-          setCourseId(def?.id ?? '');
+          setCourseId((curr) => curr || def?.id || '');
         }
       } catch {
         // Non-fatal: form shows empty state cleanly.
@@ -167,11 +194,11 @@ export function SubmissionsView({
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [showSubmitModal]);
 
-  // Load modules when course changes.
+  // Load modules when course changes (only when modal is open).
   useEffect(() => {
-    if (!courseId) return;
+    if (!showSubmitModal || !courseId) return;
     let cancelled = false;
 
     const loadModules = async () => {
@@ -192,11 +219,11 @@ export function SubmissionsView({
     return () => {
       cancelled = true;
     };
-  }, [courseId]);
+  }, [showSubmitModal, courseId]);
 
-  // Load topics when module changes.
+  // Load topics when module changes (only when modal is open).
   useEffect(() => {
-    if (!moduleId) return;
+    if (!showSubmitModal || !moduleId) return;
     let cancelled = false;
 
     const loadTopics = async () => {
@@ -215,12 +242,20 @@ export function SubmissionsView({
     return () => {
       cancelled = true;
     };
-  }, [moduleId]);
+  }, [showSubmitModal, moduleId]);
 
-  const refreshSubmissions = () => setRefreshTick((tick) => tick + 1);
+  const refreshSubmissions = () => {
+    invalidatePortalCache('submissions:');
+    invalidatePortalCache('overview:');
+    setRefreshTick((tick) => tick + 1);
+  };
 
   // Fetch all accessible submissions once so status tab counts are always exact.
   useEffect(() => {
+    const cacheKey = `submissions:${user.id}`;
+    if (refreshTick === 0 && getPortalCache<SubmissionRecord[]>(cacheKey)) {
+      return;
+    }
     let cancelled = false;
 
     const load = async () => {
@@ -234,9 +269,11 @@ export function SubmissionsView({
         const res = isAdmin
           ? await customAuth('admin.listSubmissions', { token, filter: 'all' })
           : await customAuth('student.listSubmissions', { token });
+        const list = res.submissions ?? [];
+        setPortalCache(cacheKey, list);
         if (!cancelled) {
           setError('');
-          setSubmissions(res.submissions ?? []);
+          setSubmissions(list);
         }
       } catch (err) {
         if (err instanceof CustomAuthError && err.status === 401) {
@@ -261,7 +298,7 @@ export function SubmissionsView({
     return () => {
       cancelled = true;
     };
-  }, [isAdmin, onAuthExpired, requestKey]);
+  }, [isAdmin, onAuthExpired, refreshTick, requestKey, user.id]);
 
   const counts = useMemo(() => {
     const map = {
@@ -277,20 +314,80 @@ export function SubmissionsView({
     return map;
   }, [submissions]);
 
+  const courseFilterOptions = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const item of submissions) {
+      if (item.course_id && item.courses?.title) {
+        map.set(item.course_id, item.courses.title);
+      }
+    }
+    return [...map.entries()].map(([id, title]) => ({ id, title }));
+  }, [submissions]);
+
   const visibleSubmissions = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     return submissions.filter((item) => {
       if (filter !== 'all' && item.status !== filter) return false;
+      if (courseFilter !== 'all' && item.course_id !== courseFilter) return false;
       if (!q) return true;
       return (
         item.file_name.toLowerCase().includes(q) ||
         (item.users?.full_name ?? '').toLowerCase().includes(q) ||
         (item.users?.email ?? '').toLowerCase().includes(q) ||
         (item.courses?.title ?? '').toLowerCase().includes(q) ||
-        (item.course_topics?.title ?? '').toLowerCase().includes(q)
+        (item.course_topics?.title ?? '').toLowerCase().includes(q) ||
+        (item.notes ?? '').toLowerCase().includes(q)
       );
     });
-  }, [filter, searchQuery, submissions]);
+  }, [courseFilter, filter, searchQuery, submissions]);
+
+  const handleExportCsv = () => {
+    if (visibleSubmissions.length === 0) return;
+    const escapeCell = (val: unknown) => {
+      const str = String(val ?? '');
+      return /[",\r\n]/.test(str) ? `"${str.replace(/"/g, '""')}"` : str;
+    };
+    const headers = [
+      'File Name',
+      'Type',
+      'Size',
+      'Status',
+      ...(isAdmin ? ['Learner Name', 'Learner Email'] : []),
+      'Course',
+      'Module',
+      'Topic',
+      'Learner Note',
+      'Mentor Feedback',
+      'Uploaded At',
+      'Reviewed At',
+    ];
+    const rows = visibleSubmissions.map((item) => [
+      item.file_name,
+      (getExt(item.file_name).slice(1) || 'FILE').toUpperCase(),
+      formatBytes(item.file_size),
+      statusMeta(item.status).label,
+      ...(isAdmin ? [item.users?.full_name ?? '', item.users?.email ?? ''] : []),
+      item.courses?.title ?? '',
+      item.course_modules
+        ? `M${String(item.course_modules.module_number).padStart(2, '0')} ${item.course_modules.title}`
+        : '',
+      item.course_topics?.title ?? '',
+      item.notes ?? '',
+      item.feedback ?? '',
+      new Date(item.created_at).toISOString(),
+      item.reviewed_at ? new Date(item.reviewed_at).toISOString() : '',
+    ]);
+    const csv = [headers, ...rows].map((r) => r.map(escapeCell).join(',')).join('\r\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `submissions-${new Date().toISOString().slice(0, 10)}.csv`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   const validateAndPickFile = (picked: File | null) => {
     if (!picked) return;
@@ -477,6 +574,14 @@ export function SubmissionsView({
           <button
             type="button"
             className="portal-secondary"
+            disabled={loadingList || visibleSubmissions.length === 0}
+            onClick={handleExportCsv}
+          >
+            <IconDownload size={14} /> Export CSV
+          </button>
+          <button
+            type="button"
+            className="portal-secondary"
             disabled={loadingList}
             onClick={refreshSubmissions}
           >
@@ -504,19 +609,25 @@ export function SubmissionsView({
       <div className="sub-summary-grid">
         <div>
           <small>Total</small>
-          <strong>{loadingList ? '—' : counts.all}</strong>
+          <strong>{loadingList ? <span className="portal-skel portal-skel-kpi" /> : counts.all}</strong>
         </div>
         <div>
           <small>Submitted</small>
-          <strong className="is-amber">{loadingList ? '—' : counts.submitted}</strong>
+          <strong className="is-amber">
+            {loadingList ? <span className="portal-skel portal-skel-kpi" /> : counts.submitted}
+          </strong>
         </div>
         <div>
           <small>In review</small>
-          <strong className="is-blue">{loadingList ? '—' : counts.in_review}</strong>
+          <strong className="is-blue">
+            {loadingList ? <span className="portal-skel portal-skel-kpi" /> : counts.in_review}
+          </strong>
         </div>
         <div>
           <small>Reviewed</small>
-          <strong className="is-green">{loadingList ? '—' : counts.reviewed}</strong>
+          <strong className="is-green">
+            {loadingList ? <span className="portal-skel portal-skel-kpi" /> : counts.reviewed}
+          </strong>
         </div>
       </div>
 
@@ -538,18 +649,35 @@ export function SubmissionsView({
           ))}
         </div>
 
-        <div className="sub-toolbar-search">
-          <IconSearch size={14} />
-          <input
-            type="text"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder={
-              isAdmin
-                ? 'Search student, file, course, or topic…'
-                : 'Search file, course, or topic…'
-            }
-          />
+        <div className="sub-toolbar-right">
+          {courseFilterOptions.length > 1 && (
+            <select
+              className="sub-course-select"
+              aria-label="Filter by course"
+              value={courseFilter}
+              onChange={(e) => setCourseFilter(e.target.value)}
+            >
+              <option value="all">All courses</option>
+              {courseFilterOptions.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.title}
+                </option>
+              ))}
+            </select>
+          )}
+          <div className="sub-toolbar-search">
+            <IconSearch size={14} />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder={
+                isAdmin
+                  ? 'Search learner, file, course, or topic…'
+                  : 'Search file, course, or topic…'
+              }
+            />
+          </div>
         </div>
       </div>
 
@@ -560,7 +688,7 @@ export function SubmissionsView({
             <h2>
               {filter === 'all'
                 ? isAdmin
-                  ? 'All student deliverables'
+                  ? 'All learner deliverables'
                   : 'All submissions'
                 : tabs.find((t) => t.key === filter)?.label}
             </h2>
@@ -570,15 +698,33 @@ export function SubmissionsView({
                 : 'Click View to preview your uploaded file or download a copy anytime.'}
             </small>
           </div>
-          <span className="portal-count-pill">
-            {loadingList
-              ? 'Loading…'
-              : `${visibleSubmissions.length} file${visibleSubmissions.length === 1 ? '' : 's'}`}
-          </span>
+          <div className="sub-panel-actions">
+            <div className="sub-view-toggle" role="group" aria-label="View layout">
+              <button
+                type="button"
+                className={viewMode === 'table' ? 'is-active' : ''}
+                onClick={() => setViewMode('table')}
+              >
+                Table
+              </button>
+              <button
+                type="button"
+                className={viewMode === 'cards' ? 'is-active' : ''}
+                onClick={() => setViewMode('cards')}
+              >
+                Cards
+              </button>
+            </div>
+            <span className="portal-count-pill">
+              {loadingList
+                ? 'Loading…'
+                : `${visibleSubmissions.length} file${visibleSubmissions.length === 1 ? '' : 's'}`}
+            </span>
+          </div>
         </div>
 
         {loadingList ? (
-          <p className="portal-empty-note">Loading submissions…</p>
+          <PortalListSkeleton rows={3} label="Loading submissions…" />
         ) : visibleSubmissions.length === 0 ? (
           <div className="sub-empty">
             <span className="portal-resource-empty-icon">
@@ -610,7 +756,122 @@ export function SubmissionsView({
             )}
           </div>
         ) : (
-          <div className="sub-items">
+          <>
+            {viewMode === 'table' && (
+              <div className="sub-table-wrap">
+                <table className="sub-table">
+                  <thead>
+                    <tr>
+                      <th>File</th>
+                      <th>Course &amp; topic</th>
+                      {isAdmin && <th>Learner</th>}
+                      <th>Status</th>
+                      <th>Uploaded</th>
+                      <th className="is-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {visibleSubmissions.map((item) => {
+                      const meta = statusMeta(item.status);
+                      const extLabel = (getExt(item.file_name).slice(1) || 'FILE').toUpperCase();
+                      const isBusy = busyId === item.id;
+                      const modLabel = item.course_modules
+                        ? `M${String(item.course_modules.module_number).padStart(2, '0')}`
+                        : '';
+                      return (
+                        <tr key={item.id}>
+                          <td>
+                            <div className="sub-table-file">
+                              <span className="sub-file-badge">{extLabel}</span>
+                              <div className="sub-table-file-copy">
+                                <strong>{item.file_name}</strong>
+                                <small>
+                                  {formatBytes(item.file_size)}
+                                  {item.notes ? ` · ${item.notes}` : ''}
+                                </small>
+                              </div>
+                            </div>
+                          </td>
+                          <td>
+                            <div className="sub-table-course">
+                              <strong>{item.courses?.title ?? 'Course'}</strong>
+                              <small>
+                                {[modLabel, item.course_topics?.title].filter(Boolean).join(' · ') ||
+                                  'General submission'}
+                              </small>
+                            </div>
+                          </td>
+                          {isAdmin && (
+                            <td>
+                              <div className="sub-table-course">
+                                <strong>{item.users?.full_name || 'Learner'}</strong>
+                                <small>{item.users?.email ?? ''}</small>
+                              </div>
+                            </td>
+                          )}
+                          <td>
+                            <div className="sub-table-status">
+                              <span className={`portal-chip ${meta.cls}`}>{meta.label}</span>
+                              {item.feedback && (
+                                <small title={item.feedback}>Feedback added</small>
+                              )}
+                            </div>
+                          </td>
+                          <td>
+                            <div className="sub-table-date">
+                              <span>{new Date(item.created_at).toLocaleDateString()}</span>
+                              <small>
+                                {new Date(item.created_at).toLocaleTimeString([], {
+                                  hour: '2-digit',
+                                  minute: '2-digit',
+                                })}
+                              </small>
+                            </div>
+                          </td>
+                          <td className="is-right">
+                            <div className="sub-table-actions">
+                              <button
+                                type="button"
+                                className="portal-primary portal-btn-sm"
+                                onClick={() => setPreviewItem(item)}
+                              >
+                                <IconEye size={13} /> View
+                              </button>
+                              {item.download_url && (
+                                <a
+                                  className="portal-secondary portal-btn-sm"
+                                  href={item.download_url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  title="Download file"
+                                  aria-label={`Download ${item.file_name}`}
+                                >
+                                  <IconDownload size={13} />
+                                </a>
+                              )}
+                              {!isAdmin && item.status === 'submitted' && (
+                                <button
+                                  type="button"
+                                  className="portal-modal-close"
+                                  title="Delete submission"
+                                  aria-label={`Delete ${item.file_name}`}
+                                  disabled={isBusy}
+                                  onClick={() => void handleDelete(item)}
+                                >
+                                  <IconTrash size={14} />
+                                </button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+
+            <div className={`sub-items ${viewMode === 'table' ? 'is-mobile-only' : ''}`}>
             {visibleSubmissions.map((item) => {
               const meta = statusMeta(item.status);
               const extLabel = (getExt(item.file_name).slice(1) || 'FILE').toUpperCase();
@@ -679,7 +940,7 @@ export function SubmissionsView({
 
                   {item.notes && (
                     <p className="sub-notes">
-                      <span>Student note:</span> {item.notes}
+                      <span>Learner note:</span> {item.notes}
                     </p>
                   )}
 
@@ -731,7 +992,8 @@ export function SubmissionsView({
                 </article>
               );
             })}
-          </div>
+            </div>
+          </>
         )}
       </section>
 
