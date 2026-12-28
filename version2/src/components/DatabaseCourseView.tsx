@@ -129,9 +129,15 @@ export function DatabaseCourseView({
         const activeEnrollments = cachedEnrollments ?? [];
         const enrolledIds = new Set(activeEnrollments.map((e) => e.course_id));
         const visibleCourses =
-          user.role === 'admin' || activeEnrollments.length === 0
+          user.role === 'admin'
             ? (cachedCatalog as CourseRow[])
-            : (cachedCatalog as CourseRow[]).filter((course) => enrolledIds.has(course.id));
+            : activeEnrollments.length > 0
+              ? (cachedCatalog as CourseRow[]).filter((course) => enrolledIds.has(course.id))
+              : (() => {
+                  const list = cachedCatalog as CourseRow[];
+                  const def = list.find((c) => c.slug === 'snowflake') ?? list[0];
+                  return def ? [def] : [];
+                })();
         setEnrollments(activeEnrollments);
         setCourses(visibleCourses);
         setSelectedCourseId((current) => {
@@ -185,9 +191,14 @@ export function DatabaseCourseView({
         setPortalCache('courses', catalog);
         const enrolledIds = new Set(activeEnrollments.map((e) => e.course_id));
         const visibleCourses =
-          user.role === 'admin' || activeEnrollments.length === 0
+          user.role === 'admin'
             ? catalog
-            : catalog.filter((course) => enrolledIds.has(course.id));
+            : activeEnrollments.length > 0
+              ? catalog.filter((course) => enrolledIds.has(course.id))
+              : (() => {
+                  const def = catalog.find((c) => c.slug === 'snowflake') ?? catalog[0];
+                  return def ? [def] : [];
+                })();
 
         if (!cancelled) {
           setEnrollments(activeEnrollments);
@@ -684,33 +695,35 @@ export function DatabaseCourseView({
         </section>
       ) : (
         <>
-          <div className="portal-course-picker">
-            {courses.map((course, index) => {
-              const active = course.id === selectedCourseId;
-              return (
-                <button
-                  type="button"
-                  key={course.id}
-                  className={active ? 'active' : ''}
-                  onClick={() => setSelectedCourseId(course.id)}
-                >
-                  <div className="portal-picker-top">
-                    <span>{String(index + 1).padStart(2, '0')}</span>
-                    {active && (
-                      <em className="portal-picker-status" style={{ fontStyle: 'normal' }}>
-                        <IconCheck size={11} /> Selected
-                      </em>
-                    )}
-                  </div>
-                  <strong>{course.title}</strong>
-                  <small>
-                    {course.level ?? 'All levels'}
-                    {course.duration ? ` · ${course.duration}` : ''}
-                  </small>
-                </button>
-              );
-            })}
-          </div>
+          {(isAdmin || courses.length > 1) && (
+            <div className="portal-course-picker">
+              {courses.map((course, index) => {
+                const active = course.id === selectedCourseId;
+                return (
+                  <button
+                    type="button"
+                    key={course.id}
+                    className={active ? 'active' : ''}
+                    onClick={() => setSelectedCourseId(course.id)}
+                  >
+                    <div className="portal-picker-top">
+                      <span>{String(index + 1).padStart(2, '0')}</span>
+                      {active && (
+                        <em className="portal-picker-status" style={{ fontStyle: 'normal' }}>
+                          <IconCheck size={11} /> Selected
+                        </em>
+                      )}
+                    </div>
+                    <strong>{course.title}</strong>
+                    <small>
+                      {course.level ?? 'All levels'}
+                      {course.duration ? ` · ${course.duration}` : ''}
+                    </small>
+                  </button>
+                );
+              })}
+            </div>
+          )}
 
           {selectedCourse && (
             <section className="portal-selected-course">
