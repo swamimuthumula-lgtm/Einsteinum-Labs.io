@@ -295,9 +295,9 @@ export function CurriculumVideo({
               type="button"
               className={`portal-secondary${focusMode ? ' is-active' : ''}`}
               onClick={onToggleFocusMode}
-              title={focusMode ? 'Show sidebars' : 'Hide sidebars for wider video & lab'}
+              title={focusMode ? 'Show sidebar' : 'Hide sidebar for wider video & lab'}
             >
-              {focusMode ? 'Show sidebars' : 'Hide sidebars'}
+              {focusMode ? 'Show sidebar' : 'Hide sidebar'}
             </button>
           )}
           {onEditTopic && (
@@ -444,6 +444,144 @@ export function CurriculumVideo({
                 </p>
               </div>
             )}
+          </div>
+
+          <div className="portal-lesson-below-grid" aria-label="Lesson details and class files">
+            <div className="portal-rail-card">
+              <h3>Lesson details</h3>
+              <dl className="portal-rail-dl">
+                <div>
+                  <dt>Course</dt>
+                  <dd>{courseTitle}</dd>
+                </div>
+                {moduleTitle && (
+                  <div>
+                    <dt>Module</dt>
+                    <dd>
+                      {moduleNumber != null ? `${String(moduleNumber).padStart(2, '0')} · ` : ''}
+                      {moduleTitle}
+                    </dd>
+                  </div>
+                )}
+              </dl>
+              {(prevTopic || nextTopic) && onSelectTopic && (
+                <div className="portal-rail-nav" style={{ marginTop: '14px' }}>
+                  <button
+                    type="button"
+                    className="portal-secondary"
+                    disabled={!prevTopic}
+                    onClick={() => prevTopic && onSelectTopic(prevTopic.id)}
+                  >
+                    <IconArrowLeft size={14} /> Previous
+                  </button>
+                  <button
+                    type="button"
+                    className="portal-primary"
+                    disabled={!nextTopic}
+                    onClick={() => nextTopic && onSelectTopic(nextTopic.id)}
+                  >
+                    Next <IconArrowRight size={14} />
+                  </button>
+                </div>
+              )}
+            </div>
+
+            <div className="portal-rail-card">
+              <div className="portal-rail-card-head">
+                <h3>Class files</h3>
+                {resources.length > 0 && (
+                  <span className="portal-count-pill">{resources.length}</span>
+                )}
+              </div>
+
+              {resources.length > 0 ? (
+                <div className="portal-resource-list">
+                  {resources.map((file) => {
+                    const kind = getResourceKind(file);
+                    const isRunnable = kind !== 'other';
+                    const isOpening = openingFileUrl === file.url;
+                    const meta = [file.type?.toUpperCase(), file.size].filter(Boolean).join(' · ');
+
+                    if (isRunnable) {
+                      return (
+                        <div
+                          key={`${file.title}-${file.url}`}
+                          className="portal-resource-item is-runnable"
+                        >
+                          <button
+                            type="button"
+                            className="portal-resource-open"
+                            disabled={isOpening}
+                            onClick={() => void handleOpenFileInLab(file)}
+                            title={`Open ${file.title} in Hands-on lab`}
+                          >
+                            <span className="portal-resource-icon">
+                              <IconFileText size={15} />
+                            </span>
+                            <span className="portal-resource-copy">
+                              <b>{file.title}</b>
+                              <small>
+                                {isOpening
+                                  ? 'Opening in Hands-on lab…'
+                                  : meta
+                                    ? `${meta} · Open in lab`
+                                    : 'Open in Hands-on lab'}
+                              </small>
+                            </span>
+                            <span className="portal-resource-lab-pill">
+                              <IconPlay size={10} />
+                              <span>{isOpening ? 'Loading' : 'Lab'}</span>
+                            </span>
+                          </button>
+                          <a
+                            className="portal-resource-dl-btn"
+                            href={file.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            download
+                            title={`Download ${file.title}`}
+                            aria-label={`Download ${file.title}`}
+                          >
+                            <IconDownload size={14} />
+                          </a>
+                        </div>
+                      );
+                    }
+
+                    return (
+                      <a
+                        key={`${file.title}-${file.url}`}
+                        className="portal-resource-item"
+                        href={file.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >
+                        <span className="portal-resource-icon">
+                          <IconFileText size={15} />
+                        </span>
+                        <span className="portal-resource-copy">
+                          <b>{file.title}</b>
+                          <small>{meta || 'Resource link'}</small>
+                        </span>
+                        <span className="portal-resource-dl" aria-hidden="true">
+                          <IconDownload size={14} />
+                        </span>
+                      </a>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="portal-resource-empty">
+                  <span className="portal-resource-empty-icon">
+                    <IconFileText size={16} />
+                  </span>
+                  <strong>No files attached yet</strong>
+                  <small>
+                    Slides, SQL scripts, notebooks, and datasets for this class will appear here.
+                  </small>
+                </div>
+              )}
+            </div>
           </div>
 
           <section ref={labSectionRef} className="portal-lesson-section portal-lesson-tabs-card">
@@ -610,148 +748,6 @@ export function CurriculumVideo({
             )}
           </section>
         </div>
-
-        <aside className="portal-lesson-rail" aria-label="Lesson details">
-          <div className="portal-rail-card">
-            <h3>Lesson details</h3>
-            <dl className="portal-rail-dl">
-              <div>
-                <dt>Course</dt>
-                <dd>{courseTitle}</dd>
-              </div>
-              {moduleTitle && (
-                <div>
-                  <dt>Module</dt>
-                  <dd>
-                    {moduleNumber != null ? `${String(moduleNumber).padStart(2, '0')} · ` : ''}
-                    {moduleTitle}
-                  </dd>
-                </div>
-              )}
-            </dl>
-          </div>
-
-          <div className="portal-rail-card">
-            <div className="portal-rail-card-head">
-              <h3>Class files</h3>
-              {resources.length > 0 && (
-                <span className="portal-count-pill">{resources.length}</span>
-              )}
-            </div>
-
-            {resources.length > 0 ? (
-              <div className="portal-resource-list">
-                {resources.map((file) => {
-                  const kind = getResourceKind(file);
-                  const isRunnable = kind !== 'other';
-                  const isOpening = openingFileUrl === file.url;
-                  const meta = [file.type?.toUpperCase(), file.size].filter(Boolean).join(' · ');
-
-                  if (isRunnable) {
-                    return (
-                      <div
-                        key={`${file.title}-${file.url}`}
-                        className="portal-resource-item is-runnable"
-                      >
-                        <button
-                          type="button"
-                          className="portal-resource-open"
-                          disabled={isOpening}
-                          onClick={() => void handleOpenFileInLab(file)}
-                          title={`Open ${file.title} in Hands-on lab`}
-                        >
-                          <span className="portal-resource-icon">
-                            <IconFileText size={15} />
-                          </span>
-                          <span className="portal-resource-copy">
-                            <b>{file.title}</b>
-                            <small>
-                              {isOpening
-                                ? 'Opening in Hands-on lab…'
-                                : meta
-                                  ? `${meta} · Open in lab`
-                                  : 'Open in Hands-on lab'}
-                            </small>
-                          </span>
-                          <span className="portal-resource-lab-pill">
-                            <IconPlay size={10} />
-                            <span>{isOpening ? 'Loading' : 'Lab'}</span>
-                          </span>
-                        </button>
-                        <a
-                          className="portal-resource-dl-btn"
-                          href={file.url}
-                          target="_blank"
-                          rel="noopener noreferrer"
-                          download
-                          title={`Download ${file.title}`}
-                          aria-label={`Download ${file.title}`}
-                        >
-                          <IconDownload size={14} />
-                        </a>
-                      </div>
-                    );
-                  }
-
-                  return (
-                    <a
-                      key={`${file.title}-${file.url}`}
-                      className="portal-resource-item"
-                      href={file.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >
-                      <span className="portal-resource-icon">
-                        <IconFileText size={15} />
-                      </span>
-                      <span className="portal-resource-copy">
-                        <b>{file.title}</b>
-                        <small>{meta || 'Resource link'}</small>
-                      </span>
-                      <span className="portal-resource-dl" aria-hidden="true">
-                        <IconDownload size={14} />
-                      </span>
-                    </a>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="portal-resource-empty">
-                <span className="portal-resource-empty-icon">
-                  <IconFileText size={16} />
-                </span>
-                <strong>No files attached yet</strong>
-                <small>
-                  Slides, SQL scripts, notebooks, and datasets for this class will appear here.
-                </small>
-              </div>
-            )}
-          </div>
-
-          {(prevTopic || nextTopic) && onSelectTopic && (
-            <div className="portal-rail-card">
-              <h3>Lesson navigation</h3>
-              <div className="portal-rail-nav">
-                <button
-                  type="button"
-                  className="portal-secondary"
-                  disabled={!prevTopic}
-                  onClick={() => prevTopic && onSelectTopic(prevTopic.id)}
-                >
-                  <IconArrowLeft size={14} /> Previous
-                </button>
-                <button
-                  type="button"
-                  className="portal-primary"
-                  disabled={!nextTopic}
-                  onClick={() => nextTopic && onSelectTopic(nextTopic.id)}
-                >
-                  Next <IconArrowRight size={14} />
-                </button>
-              </div>
-            </div>
-          )}
-        </aside>
       </div>
     </div>
   );

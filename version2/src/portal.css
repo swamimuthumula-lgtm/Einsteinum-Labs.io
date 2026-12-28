@@ -1331,17 +1331,22 @@
 
 .portal-lesson-layout {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) 310px;
+  grid-template-columns: minmax(0, 1fr);
   gap: 24px;
   align-items: start;
 }
 
-.portal-lesson-layout.is-focused {
-  grid-template-columns: minmax(0, 1fr);
+.portal-lesson-below-grid {
+  display: grid;
+  grid-template-columns: minmax(260px, 0.85fr) minmax(0, 1.35fr);
+  gap: 18px;
+  align-items: start;
 }
 
-.portal-lesson-layout.is-focused .portal-lesson-rail {
-  display: none;
+@media (max-width: 860px) {
+  .portal-lesson-below-grid {
+    grid-template-columns: 1fr;
+  }
 }
 
 .portal-shell.is-sidebar-collapsed .portal-sidebar {

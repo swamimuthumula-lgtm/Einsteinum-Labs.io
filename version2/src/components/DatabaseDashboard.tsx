@@ -97,26 +97,33 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
     const load = async () => {
       try {
         const token = getCustomToken();
-        const [coursesRes, modulesRes, topicsRes, usersAttempt, subsAttempt] = await Promise.all([
-          supabase.from('courses').select('id, slug, title, level, duration').order('title'),
-          supabase.from('course_modules').select('id, course_id'),
-          supabase.from('course_topics').select('id, module_id'),
-          token && isAdmin
-            ? customAuth('admin.listUsers', { token, filter: 'all' }).then(
-                (val) => ({ ok: true as const, val }),
-                (err: unknown) => ({ ok: false as const, err }),
-              )
-            : Promise.resolve({ ok: true as const, val: null }),
-          token
-            ? (isAdmin
-                ? customAuth('admin.listSubmissions', { token, filter: 'all' })
-                : customAuth('student.listSubmissions', { token })
-              ).then(
-                (val) => ({ ok: true as const, val }),
-                (err: unknown) => ({ ok: false as const, err }),
-              )
-            : Promise.resolve({ ok: true as const, val: null }),
-        ]);
+        const [coursesRes, modulesRes, topicsRes, usersAttempt, subsAttempt, enrollAttempt] =
+          await Promise.all([
+            supabase.from('courses').select('id, slug, title, level, duration').order('title'),
+            supabase.from('course_modules').select('id, course_id'),
+            supabase.from('course_topics').select('id, module_id'),
+            token && isAdmin
+              ? customAuth('admin.listUsers', { token, filter: 'all' }).then(
+                  (val) => ({ ok: true as const, val }),
+                  (err: unknown) => ({ ok: false as const, err }),
+                )
+              : Promise.resolve({ ok: true as const, val: null }),
+            token
+              ? (isAdmin
+                  ? customAuth('admin.listSubmissions', { token, filter: 'all' })
+                  : customAuth('student.listSubmissions', { token })
+                ).then(
+                  (val) => ({ ok: true as const, val }),
+                  (err: unknown) => ({ ok: false as const, err }),
+                )
+              : Promise.resolve({ ok: true as const, val: null }),
+            token && !isAdmin
+              ? customAuth('student.listEnrollments', { token }).then(
+                  (val) => ({ ok: true as const, val }),
+                  (err: unknown) => ({ ok: false as const, err }),
+                )
+              : Promise.resolve({ ok: true as const, val: null }),
+          ]);
 
         if (coursesRes.error || modulesRes.error || topicsRes.error) {
           throw new Error('Unable to load course catalog data.');
@@ -138,7 +145,7 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
           if (cid) topicCountByCourse.set(cid, (topicCountByCourse.get(cid) ?? 0) + 1);
         }
 
-        const summaries: CourseSummary[] = (coursesRes.data ?? []).map((c) => ({
+        const allSummaries: CourseSummary[] = (coursesRes.data ?? []).map((c) => ({
           id: c.id,
           slug: c.slug,
           title: c.title,
@@ -147,6 +154,21 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
           moduleCount: modCountByCourse.get(c.id) ?? 0,
           topicCount: topicCountByCourse.get(c.id) ?? 0,
         }));
+
+        const enrollments =
+          enrollAttempt.ok && enrollAttempt.val ? enrollAttempt.val.enrollments ?? [] : [];
+        const enrolledIds = new Set(enrollments.map((e) => e.course_id));
+        const summaries: CourseSummary[] = isAdmin
+          ? allSummaries
+          : enrolledIds.size > 0
+            ? allSummaries.filter((c) => enrolledIds.has(c.id))
+            : (() => {
+                const def = allSummaries.find((c) => c.slug === 'snowflake') ?? allSummaries[0];
+                return def ? [def] : [];
+              })();
+
+        const visibleModulesCount = summaries.reduce((acc, c) => acc + c.moduleCount, 0);
+        const visibleTopicsCount = summaries.reduce((acc, c) => acc + c.topicCount, 0);
 
         if (
           !usersAttempt.ok &&
@@ -171,16 +193,16 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
 
         setPortalCache<CachedOverviewSummary>(cacheKey, {
           courses: summaries,
-          totalModules: modRows.length,
-          totalTopics: topicRows.length,
+          totalModules: visibleModulesCount,
+          totalTopics: visibleTopicsCount,
           users: nextUsers,
           submissions: nextSubmissions,
         });
 
         if (!cancelled) {
           setCourses(summaries);
-          setTotalModules(modRows.length);
-          setTotalTopics(topicRows.length);
+          setTotalModules(visibleModulesCount);
+          setTotalTopics(visibleTopicsCount);
           setUsers(nextUsers);
           setSubmissions(nextSubmissions);
           setError('');
