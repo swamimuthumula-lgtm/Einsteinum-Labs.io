@@ -2,7 +2,7 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { DatabaseCourseView } from './components/DatabaseCourseView';
 import { AdminRequests } from './components/AdminRequests';
 import { DatabaseDashboard } from './components/DatabaseDashboard';
-import { SqlPractice } from './components/SqlPractice';
+import { PracticeStudio, type PracticeMode } from './components/PracticeStudio';
 import { SubmissionsView } from './components/SubmissionsView';
 import { PortalShell, type PortalView } from './components/PortalShell';
 import type { CustomUser } from './lib/customAuth';
@@ -23,13 +23,17 @@ export function PortalPreview({
   onAuthExpired,
 }: PortalPreviewProps) {
   const [courseSidebar, setCourseSidebar] = useState<ReactNode>(null);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [pendingDraft, setPendingDraft] = useState<{ file: File; notes: string } | null>(null);
   const [pendingSql, setPendingSql] = useState<{ sql: string; fileName: string } | null>(null);
+  const [practiceMode, setPracticeMode] = useState<PracticeMode>('sql');
   const safeView: PortalView =
     activeView === 'admin' && user.role !== 'admin' ? 'dashboard' : activeView;
 
   const handleNavigate = (next: PortalView) => {
     if (next !== 'course') setCourseSidebar(null);
+    if (next === 'python-practice') setPracticeMode('python');
+    else if (next === 'sql-practice') setPracticeMode('sql');
     onNavigate(next);
   };
 
@@ -45,6 +49,7 @@ export function PortalPreview({
   const handleOpenInSqlStudio = useCallback(
     (sql: string, fileName: string) => {
       setPendingSql({ sql, fileName });
+      setPracticeMode('sql');
       setCourseSidebar(null);
       onNavigate('sql-practice');
     },
@@ -66,6 +71,8 @@ export function PortalPreview({
       onNavigate={handleNavigate}
       onSignOut={onSignOut}
       sidebarContent={safeView === 'course' ? courseSidebar : null}
+      sidebarCollapsed={sidebarCollapsed}
+      onToggleSidebar={() => setSidebarCollapsed((c) => !c)}
     >
       {safeView === 'admin' ? (
         <AdminRequests onAuthExpired={onAuthExpired} />
@@ -74,6 +81,8 @@ export function PortalPreview({
           user={user}
           onAuthExpired={onAuthExpired}
           onSidebarChange={setCourseSidebar}
+          focusMode={sidebarCollapsed}
+          onToggleFocusMode={() => setSidebarCollapsed((c) => !c)}
         />
       ) : safeView === 'submissions' ? (
         <SubmissionsView
@@ -84,9 +93,16 @@ export function PortalPreview({
           onConsumeInitial={clearPendingDraft}
           onOpenInSqlStudio={handleOpenInSqlStudio}
         />
-      ) : safeView === 'sql-practice' ? (
-        <SqlPractice
-          onSubmitSql={handleSubmitFromSql}
+      ) : safeView === 'sql-practice' || safeView === 'python-practice' ? (
+        <PracticeStudio
+          mode={safeView === 'python-practice' ? 'python' : practiceMode}
+          onModeChange={(nextMode) => {
+            setPracticeMode(nextMode);
+            if (safeView === 'python-practice' && nextMode === 'sql') {
+              onNavigate('sql-practice');
+            }
+          }}
+          onSubmitFile={handleSubmitFromSql}
           initialSql={pendingSql}
           onConsumeInitialSql={clearPendingSql}
         />

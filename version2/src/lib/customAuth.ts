@@ -83,6 +83,7 @@ export type CustomAuthAction =
   | 'admin.updateTopic'
   | 'admin.deleteTopic'
   | 'admin.uploadResource'
+  | 'admin.createResourceUploadUrl'
   | 'student.listEnrollments'
   | 'student.listProgress'
   | 'student.updateProgress'
@@ -116,6 +117,8 @@ export type CustomAuthResponse = {
   submissions?: SubmissionRecord[];
   deleted?: boolean;
   url?: string;
+  signedUrl?: string;
+  publicUrl?: string;
   fileName?: string;
   fileSize?: number;
   fileSizeLabel?: string;

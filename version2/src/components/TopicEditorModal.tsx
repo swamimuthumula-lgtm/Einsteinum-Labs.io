@@ -4,8 +4,8 @@ import {
   CustomAuthError,
   getCustomToken,
 } from '../lib/customAuth';
-import { resolveVideoSource } from '../lib/videoEmbed';
-import type { CurriculumVideoTopic, TopicResource } from './CurriculumVideo';
+import { extractVideoUrlFromInput, resolveVideoSource } from '../lib/videoEmbed';
+import type { CurriculumVideoTopic, TopicRecording, TopicResource } from './CurriculumVideo';
 import { IconClose, IconPlus, IconTrash, IconUpload } from './PortalIcons';
 
 type ModuleOption = {
@@ -33,7 +33,8 @@ type ResourceDraft = {
   isLink?: boolean;
 };
 
-const MAX_RESOURCE_SIZE = 10 * 1024 * 1024;
+const MAX_RESOURCE_SIZE = 200 * 1024 * 1024;
+const DIRECT_UPLOAD_THRESHOLD = 4 * 1024 * 1024;
 const RESOURCE_ACCEPT =
   '.pdf,.sql,.py,.ipynb,.csv,.xlsx,.xls,.doc,.docx,.ppt,.pptx,.txt,.md,.json,.zip,.png,.jpg,.jpeg,.webp';
 
@@ -69,6 +70,25 @@ function extractInitialResources(topic?: CurriculumVideoTopic | null): ResourceD
   }));
 }
 
+type RecordingDraft = {
+  id: string;
+  title: string;
+  session_date: string;
+  duration: string;
+  video_url: string;
+};
+
+function extractInitialRecordings(topic?: CurriculumVideoTopic | null): RecordingDraft[] {
+  const raw = Array.isArray(topic?.content?.recordings) ? topic.content.recordings : [];
+  return raw.map((item, idx) => ({
+    id: item.id || `rec-${idx + 1}`,
+    title: item.title ?? '',
+    session_date: item.session_date ?? '',
+    duration: item.duration ?? '',
+    video_url: item.video_url ?? '',
+  }));
+}
+
 export function TopicEditorModal({
   mode,
   modules,
@@ -92,7 +112,13 @@ export function TopicEditorModal({
   const [resources, setResources] = useState<ResourceDraft[]>(() =>
     extractInitialResources(initialTopic),
   );
+  const [recordings, setRecordings] = useState<RecordingDraft[]>(() =>
+    extractInitialRecordings(initialTopic),
+  );
+  const [transcript, setTranscript] = useState<string>(initialTopic?.content?.transcript ?? '');
+  const transcriptFileInputRef = useRef<HTMLInputElement | null>(null);
   const [uploadingFiles, setUploadingFiles] = useState(false);
+  const [uploadingVideo, setUploadingVideo] = useState(false);
   const [uploadStatus, setUploadStatus] = useState('');
   const [uploadError, setUploadError] = useState('');
   const [uploadNotice, setUploadNotice] = useState('');
@@ -101,6 +127,7 @@ export function TopicEditorModal({
   const [deleting, setDeleting] = useState(false);
   const [error, setError] = useState('');
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const videoFileInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -140,32 +167,68 @@ export function TopicEditorModal({
           throw new Error(`"${file.name}" is empty.`);
         }
         if (file.size > MAX_RESOURCE_SIZE) {
-          throw new Error(`"${file.name}" exceeds the 10 MB upload limit.`);
+          throw new Error(`"${file.name}" exceeds the 200 MB upload limit.`);
         }
 
         setUploadStatus(`Uploading ${file.name}…`);
-        const fileBase64 = await readFileAsBase64(file);
-        const res = await customAuth('admin.uploadResource', {
-          token,
-          moduleId,
-          topicId: initialTopic?.id,
-          fileName: file.name,
-          fileType: file.type,
-          fileBase64,
-        });
+        let uploadedUrl = '';
+        let uploadedName = file.name;
+        let uploadedType = 'FILE';
+        let uploadedSizeLabel = '';
 
-        if (!res.url) {
-          throw new Error(`Upload did not return a file URL for "${file.name}".`);
+        if (file.size > DIRECT_UPLOAD_THRESHOLD) {
+          const signed = await customAuth('admin.createResourceUploadUrl', {
+            token,
+            moduleId,
+            topicId: initialTopic?.id,
+            fileName: file.name,
+            fileSize: file.size,
+          });
+          if (!signed.signedUrl || !signed.publicUrl) {
+            throw new Error(`Could not initialize direct upload for "${file.name}".`);
+          }
+          const putRes = await fetch(signed.signedUrl, {
+            method: 'PUT',
+            headers: {
+              'Content-Type': file.type || 'application/octet-stream',
+            },
+            body: file,
+          });
+          if (!putRes.ok) {
+            throw new Error(`Direct upload failed for "${file.name}" (HTTP ${putRes.status}).`);
+          }
+          uploadedUrl = signed.publicUrl;
+          uploadedName = signed.fileName ?? file.name;
+          uploadedType = signed.fileType ?? 'FILE';
+          uploadedSizeLabel = signed.fileSizeLabel ?? '';
+        } else {
+          const fileBase64 = await readFileAsBase64(file);
+          const res = await customAuth('admin.uploadResource', {
+            token,
+            moduleId,
+            topicId: initialTopic?.id,
+            fileName: file.name,
+            fileType: file.type,
+            fileBase64,
+          });
+
+          if (!res.url) {
+            throw new Error(`Upload did not return a file URL for "${file.name}".`);
+          }
+          uploadedUrl = res.url;
+          uploadedName = res.fileName ?? file.name;
+          uploadedType = res.fileType ?? 'FILE';
+          uploadedSizeLabel = res.fileSizeLabel ?? '';
         }
 
         uploadedCount += 1;
         setResources((current) => [
           ...current,
           {
-            title: cleanTitleFromFilename(res.fileName ?? file.name),
-            type: res.fileType ?? 'FILE',
-            size: res.fileSizeLabel ?? '',
-            url: res.url ?? '',
+            title: cleanTitleFromFilename(uploadedName),
+            type: uploadedType,
+            size: uploadedSizeLabel,
+            url: uploadedUrl,
           },
         ]);
       }
@@ -191,6 +254,76 @@ export function TopicEditorModal({
       if (fileInputRef.current) {
         fileInputRef.current.value = '';
       }
+    }
+  };
+
+  const handleVideoFileUpload = async (file: File | undefined) => {
+    if (!file) return;
+    setError('');
+
+    if (file.size === 0) {
+      setError(`"${file.name}" is empty.`);
+      return;
+    }
+    if (file.size > MAX_RESOURCE_SIZE) {
+      setError(`"${file.name}" exceeds the 200 MB upload limit.`);
+      return;
+    }
+
+    const token = getCustomToken();
+    if (!token) {
+      onAuthExpired();
+      return;
+    }
+
+    setUploadingVideo(true);
+    try {
+      let uploadedUrl = '';
+      if (file.size > DIRECT_UPLOAD_THRESHOLD) {
+        const signed = await customAuth('admin.createResourceUploadUrl', {
+          token,
+          moduleId,
+          topicId: initialTopic?.id,
+          fileName: file.name,
+          fileSize: file.size,
+        });
+        if (!signed.signedUrl || !signed.publicUrl) {
+          throw new Error(`Could not initialize upload for "${file.name}".`);
+        }
+        const putRes = await fetch(signed.signedUrl, {
+          method: 'PUT',
+          headers: { 'Content-Type': file.type || 'video/mp4' },
+          body: file,
+        });
+        if (!putRes.ok) {
+          throw new Error(`Video upload failed (HTTP ${putRes.status}).`);
+        }
+        uploadedUrl = signed.publicUrl;
+      } else {
+        const fileBase64 = await readFileAsBase64(file);
+        const res = await customAuth('admin.uploadResource', {
+          token,
+          moduleId,
+          topicId: initialTopic?.id,
+          fileName: file.name,
+          fileType: file.type || 'video/mp4',
+          fileBase64,
+        });
+        if (!res.url) {
+          throw new Error(`Upload did not return a URL for "${file.name}".`);
+        }
+        uploadedUrl = res.url;
+      }
+      setVideoUrl(uploadedUrl);
+    } catch (err) {
+      if (err instanceof CustomAuthError && err.status === 401) {
+        onAuthExpired();
+        return;
+      }
+      setError(err instanceof Error ? err.message : 'Unable to upload video file.');
+    } finally {
+      setUploadingVideo(false);
+      if (videoFileInputRef.current) videoFileInputRef.current.value = '';
     }
   };
 
@@ -246,6 +379,24 @@ export function TopicEditorModal({
       });
     }
 
+    const cleanRecordings: TopicRecording[] = [];
+    for (const rec of recordings) {
+      const recTitle = rec.title.trim();
+      const recUrl = extractVideoUrlFromInput(rec.video_url);
+      if (!recTitle && !recUrl) continue;
+      if (!recTitle || !/^https?:\/\//i.test(recUrl)) {
+        setError('Each daily recording needs a title and a valid https:// or http:// URL.');
+        return;
+      }
+      cleanRecordings.push({
+        id: rec.id || `rec-${cleanRecordings.length + 1}`,
+        title: recTitle,
+        ...(rec.session_date.trim() ? { session_date: rec.session_date.trim() } : {}),
+        ...(rec.duration.trim() ? { duration: rec.duration.trim() } : {}),
+        video_url: recUrl,
+      });
+    }
+
     const token = getCustomToken();
     if (!token) {
       onAuthExpired();
@@ -272,6 +423,8 @@ export function TopicEditorModal({
         handsOnLab: handsOnLab.trim(),
         keyTakeaways,
         resources: cleanResources,
+        recordings: cleanRecordings,
+        transcript: transcript.trim() || null,
       });
 
       const savedId = String((res.topic as { id?: string } | undefined)?.id ?? initialTopic?.id ?? '');
@@ -392,22 +545,118 @@ export function TopicEditorModal({
           <label className="portal-field">
             <span className="portal-field-label-row">
               <span>Video link</span>
-              {videoUrl.trim() && (
-                <em className={`portal-detect-pill ${detectedVideo.kind !== 'none' ? 'is-ok' : 'is-bad'}`}>
-                  {detectedVideo.label}
-                </em>
-              )}
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                {videoUrl.trim() && (
+                  <em className={`portal-detect-pill ${detectedVideo.kind !== 'none' ? 'is-ok' : 'is-bad'}`}>
+                    {detectedVideo.label}
+                  </em>
+                )}
+                <input
+                  ref={videoFileInputRef}
+                  type="file"
+                  accept=".mp4,.webm,.mov,.m4v,video/*"
+                  hidden
+                  onChange={(e) => void handleVideoFileUpload(e.target.files?.[0])}
+                />
+                <button
+                  type="button"
+                  className="portal-mini-btn"
+                  disabled={uploadingVideo}
+                  onClick={() => videoFileInputRef.current?.click()}
+                >
+                  <IconUpload size={13} /> {uploadingVideo ? 'Uploading video…' : 'Upload .mp4'}
+                </button>
+              </span>
             </span>
             <input
-              type="url"
+              type="text"
               value={videoUrl}
-              onChange={(e) => setVideoUrl(e.target.value)}
-              placeholder="YouTube, Vimeo, Loom, Google Drive, or direct .mp4 link"
+              onChange={(e) => setVideoUrl(extractVideoUrlFromInput(e.target.value))}
+              placeholder="Microsoft Stream embed.aspx / <iframe>, YouTube, Vimeo, or upload .mp4"
             />
             <small>
-              Supports YouTube, Vimeo, Loom, Google Drive preview links, and direct MP4/WebM URLs.
+              For inline Microsoft Stream playback, use <strong>Share → Embed code</strong> in
+              Stream (<code>embed.aspx</code>) and paste the <code>&lt;iframe&gt;</code> or URL
+              here, or upload an <code>.mp4</code>/<code>.webm</code> file directly.
             </small>
           </label>
+
+          <div className="portal-field">
+            <div className="portal-field-row">
+              <span>Daily class recordings (optional multi-session list)</span>
+              <button
+                type="button"
+                className="portal-mini-btn"
+                onClick={() =>
+                  setRecordings((current) => [
+                    ...current,
+                    {
+                      id: `rec-${Date.now()}`,
+                      title: `Day ${String(current.length + 1).padStart(2, '0')} · Live Session`,
+                      session_date: new Date().toISOString().slice(0, 10),
+                      duration: '',
+                      video_url: '',
+                    },
+                  ])
+                }
+              >
+                <IconPlus size={13} /> Add daily recording
+              </button>
+            </div>
+            {recordings.length > 0 && (
+              <div className="portal-recordings-editor">
+                {recordings.map((rec, idx) => (
+                  <div key={rec.id} className="portal-recording-editor-row">
+                    <input
+                      type="text"
+                      value={rec.title}
+                      onChange={(e) =>
+                        setRecordings((curr) =>
+                          curr.map((r, i) => (i === idx ? { ...r, title: e.target.value } : r)),
+                        )
+                      }
+                      placeholder="Session title (e.g. Day 01 · Live Class)"
+                    />
+                    <input
+                      type="date"
+                      value={rec.session_date}
+                      onChange={(e) =>
+                        setRecordings((curr) =>
+                          curr.map((r, i) =>
+                            i === idx ? { ...r, session_date: e.target.value } : r,
+                          ),
+                        )
+                      }
+                    />
+                    <input
+                      type="text"
+                      value={rec.video_url}
+                      onChange={(e) =>
+                        setRecordings((curr) =>
+                          curr.map((r, i) =>
+                            i === idx
+                              ? { ...r, video_url: extractVideoUrlFromInput(e.target.value) }
+                              : r,
+                          ),
+                        )
+                      }
+                      placeholder="Microsoft Stream URL or <iframe> embed"
+                    />
+                    <button
+                      type="button"
+                      className="portal-icon-btn"
+                      onClick={() =>
+                        setRecordings((curr) => curr.filter((_, i) => i !== idx))
+                      }
+                      aria-label="Remove recording"
+                    >
+                      <IconClose size={14} />
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
 
           <label className="portal-field">
             <span>Poster thumbnail URL (optional, for direct MP4 videos)</span>
@@ -446,6 +695,37 @@ export function TopicEditorModal({
               value={takeawaysText}
               onChange={(e) => setTakeawaysText(e.target.value)}
               placeholder={'Write clean CTE pipelines\nUse DENSE_RANK and LAG/LEAD'}
+            />
+          </label>
+
+          <label className="portal-field">
+            <span className="portal-field-label-row">
+              <span>Transcript (.vtt, .srt, or plain text — shown below video)</span>
+              <input
+                ref={transcriptFileInputRef}
+                type="file"
+                accept=".vtt,.srt,.txt"
+                hidden
+                onChange={async (e) => {
+                  const file = e.target.files?.[0];
+                  e.target.value = '';
+                  if (!file) return;
+                  setTranscript(await file.text());
+                }}
+              />
+              <button
+                type="button"
+                className="portal-mini-btn"
+                onClick={() => transcriptFileInputRef.current?.click()}
+              >
+                <IconUpload size={13} /> Upload .vtt / .txt
+              </button>
+            </span>
+            <textarea
+              rows={4}
+              value={transcript}
+              onChange={(e) => setTranscript(e.target.value)}
+              placeholder="Paste or upload the Teams/Stream .vtt transcript here..."
             />
           </label>
 
@@ -515,7 +795,7 @@ export function TopicEditorModal({
                   {uploadingFiles ? uploadStatus || 'Uploading file…' : 'Click to upload class files or drag & drop'}
                 </strong>
                 <small>
-                  PDF, SQL, Python, Notebook, CSV, Excel, Word, PowerPoint, or ZIP · Max 10 MB
+                  PDF, SQL, Python, Notebook, CSV, Excel, Word, PowerPoint, or ZIP · Max 200 MB
                 </small>
               </div>
             </div>

@@ -23,6 +23,7 @@ import {
   IconDatabase,
   IconFileText,
   IconLayers,
+  IconTerminal,
   IconUpload,
   IconUsers,
 } from './PortalIcons';
@@ -234,6 +235,14 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
           >
             <IconDatabase size={15} />
             SQL Studio
+          </button>
+          <button
+            type="button"
+            className="portal-secondary"
+            onClick={() => onNavigate('python-practice')}
+          >
+            <IconTerminal size={15} />
+            Python Studio
           </button>
           <button
             type="button"
@@ -603,20 +612,30 @@ export function DatabaseDashboard({ user, onNavigate, onAuthExpired }: DatabaseD
       ) : (
         <section className="ov-studio-banner">
           <div>
-            <h2>Practice SQL right in your browser</h2>
+            <h2>Practice SQL &amp; Python right in your browser</h2>
             <p>
-              Explore the Retail Analytics and People Operations datasets, run joins, CTEs, and
-              window functions, and send your .sql worksheet straight to Submissions.
+              Query Retail Analytics and People Operations in SQL Studio, or run Python 3.12 data
+              pipelines in Python Studio and send .sql / .py files straight to Submissions.
             </p>
           </div>
-          <button
-            type="button"
-            className="portal-primary"
-            onClick={() => onNavigate('sql-practice')}
-          >
-            <IconDatabase size={15} />
-            Open SQL Studio
-          </button>
+          <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="portal-secondary"
+              onClick={() => onNavigate('python-practice')}
+            >
+              <IconTerminal size={15} />
+              Open Python Studio
+            </button>
+            <button
+              type="button"
+              className="portal-primary"
+              onClick={() => onNavigate('sql-practice')}
+            >
+              <IconDatabase size={15} />
+              Open SQL Studio
+            </button>
+          </div>
         </section>
       )}
     </div>

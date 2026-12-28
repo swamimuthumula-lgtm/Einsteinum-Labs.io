@@ -183,12 +183,14 @@ function isMissingColumnError(error: { code?: string; message?: string } | null 
 const SUBMISSIONS_BUCKET = "student-submissions";
 const RESOURCES_BUCKET = "course-resources";
 const MAX_SUBMISSION_BYTES = 10 * 1024 * 1024; // 10 MB
+const MAX_RESOURCE_BYTES = 200 * 1024 * 1024; // 200 MB
 const ALLOWED_SUBMISSION_EXTENSIONS = new Set([
   ".sql", ".py", ".ipynb", ".doc", ".docx", ".pdf", ".txt", ".csv", ".xlsx", ".xls", ".md", ".zip",
 ]);
 const ALLOWED_RESOURCE_EXTENSIONS = new Set([
   ".pdf", ".sql", ".py", ".ipynb", ".csv", ".xlsx", ".xls", ".doc", ".docx",
   ".ppt", ".pptx", ".txt", ".md", ".json", ".zip", ".png", ".jpg", ".jpeg", ".webp",
+  ".mp4", ".webm", ".mov", ".m4v",
 ]);
 
 function formatByteLabel(bytes: number): string {
@@ -742,6 +744,14 @@ Deno.serve(async (req) => {
         video_url: rawVideoUrl || null,
         poster_url: rawPosterUrl || null,
         resources,
+        ...(Array.isArray(body.recordings) || body.transcript !== undefined
+          ? {
+              content: {
+                ...(Array.isArray(body.recordings) ? { recordings: body.recordings } : {}),
+                ...(body.transcript !== undefined ? { transcript: body.transcript } : {}),
+              },
+            }
+          : {}),
       };
 
       const { data: created, error } = await db
@@ -820,6 +830,22 @@ Deno.serve(async (req) => {
       if (body.resources !== undefined) {
         patch.resources = sanitizeResources(body.resources);
       }
+      if (Array.isArray(body.recordings) || body.transcript !== undefined) {
+        const { data: existingRow } = await db
+          .from("course_topics")
+          .select("content")
+          .eq("id", topicId)
+          .maybeSingle();
+        const existingContent =
+          existingRow?.content && typeof existingRow.content === "object"
+            ? (existingRow.content as Record<string, unknown>)
+            : {};
+        patch.content = {
+          ...existingContent,
+          ...(Array.isArray(body.recordings) ? { recordings: body.recordings } : {}),
+          ...(body.transcript !== undefined ? { transcript: body.transcript } : {}),
+        };
+      }
 
       if (Object.keys(patch).length === 0) {
         return json({ error: "No topic fields provided to update." }, 400);
@@ -890,8 +916,8 @@ Deno.serve(async (req) => {
       }
 
       if (bytes.byteLength === 0) return json({ error: "Uploaded file is empty." }, 400);
-      if (bytes.byteLength > MAX_SUBMISSION_BYTES) {
-        return json({ error: "File exceeds the 10 MB maximum upload size." }, 400);
+      if (bytes.byteLength > MAX_RESOURCE_BYTES) {
+        return json({ error: "File exceeds the 200 MB maximum upload size." }, 400);
       }
 
       const storagePath = `${safeFolder}/${Date.now()}-${safeName}`;
@@ -907,9 +933,20 @@ Deno.serve(async (req) => {
       if (uploadError && uploadError.message.includes("Bucket not found")) {
         const { error: bucketErr } = await db.storage.createBucket(RESOURCES_BUCKET, {
           public: true,
-          fileSizeLimit: MAX_SUBMISSION_BYTES,
+          fileSizeLimit: MAX_RESOURCE_BYTES,
         });
         if (!bucketErr) {
+          const retry = await db.storage
+            .from(RESOURCES_BUCKET)
+            .upload(storagePath, bytes, { contentType, upsert: false });
+          uploadError = retry.error;
+        }
+      } else if (uploadError && /maximum allowed size|exceeded/i.test(uploadError.message)) {
+        const { error: updateErr } = await db.storage.updateBucket(RESOURCES_BUCKET, {
+          public: true,
+          fileSizeLimit: MAX_RESOURCE_BYTES,
+        });
+        if (!updateErr) {
           const retry = await db.storage
             .from(RESOURCES_BUCKET)
             .upload(storagePath, bytes, { contentType, upsert: false });
@@ -940,6 +977,77 @@ Deno.serve(async (req) => {
         fileName: safeName,
         fileSize: bytes.byteLength,
         fileSizeLabel: formatByteLabel(bytes.byteLength),
+        fileType: ext.replace(".", "").toUpperCase() || "FILE",
+        storagePath,
+      });
+    }
+
+    if (action === "admin.createResourceUploadUrl") {
+      requireAdmin(user);
+      const rawFileName = typeof body.fileName === "string" ? body.fileName.trim() : "";
+      const fileSize = typeof body.fileSize === "number" ? body.fileSize : 0;
+      const folder =
+        typeof body.topicId === "string" && body.topicId.trim()
+          ? body.topicId.trim()
+          : typeof body.moduleId === "string" && body.moduleId.trim()
+            ? body.moduleId.trim()
+            : "general";
+      const safeFolder = folder.replace(/[^a-zA-Z0-9._-]+/g, "_");
+
+      if (!rawFileName) return json({ error: "fileName is required." }, 400);
+      if (fileSize <= 0) return json({ error: "Uploaded file is empty." }, 400);
+      if (fileSize > MAX_RESOURCE_BYTES) {
+        return json({ error: "File exceeds the 200 MB maximum upload size." }, 400);
+      }
+
+      const safeName = sanitizeFileName(rawFileName);
+      const ext = getFileExtension(safeName);
+      if (!ALLOWED_RESOURCE_EXTENSIONS.has(ext)) {
+        return json(
+          {
+            error: `Unsupported file type (${ext || "unknown"}). Allowed: ${[...ALLOWED_RESOURCE_EXTENSIONS].join(", ")}.`,
+          },
+          400,
+        );
+      }
+
+      await db.storage.updateBucket(RESOURCES_BUCKET, {
+        public: true,
+        fileSizeLimit: MAX_RESOURCE_BYTES,
+      }).catch(() => {});
+
+      const storagePath = `${safeFolder}/${Date.now()}-${safeName}`;
+      let { data: signed, error: signErr } = await db.storage
+        .from(RESOURCES_BUCKET)
+        .createSignedUploadUrl(storagePath);
+
+      if (signErr && signErr.message.includes("Bucket not found")) {
+        const { error: bucketErr } = await db.storage.createBucket(RESOURCES_BUCKET, {
+          public: true,
+          fileSizeLimit: MAX_RESOURCE_BYTES,
+        });
+        if (!bucketErr) {
+          const retry = await db.storage
+            .from(RESOURCES_BUCKET)
+            .createSignedUploadUrl(storagePath);
+          signed = retry.data;
+          signErr = retry.error;
+        }
+      }
+
+      if (signErr || !signed?.signedUrl) {
+        return json({ error: signErr?.message ?? "Unable to create upload URL." }, 400);
+      }
+
+      const { data: publicUrlData } = db.storage
+        .from(RESOURCES_BUCKET)
+        .getPublicUrl(storagePath);
+
+      return json({
+        signedUrl: signed.signedUrl,
+        publicUrl: publicUrlData.publicUrl,
+        fileName: safeName,
+        fileSizeLabel: formatByteLabel(fileSize),
         fileType: ext.replace(".", "").toUpperCase() || "FILE",
         storagePath,
       });

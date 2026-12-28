@@ -5,15 +5,21 @@ import {
   IconChevronDown,
   IconChevronRight,
   IconClose,
-  IconDatabase,
   IconLogOut,
   IconMenu,
   IconOverview,
+  IconTerminal,
   IconUpload,
   IconUsers,
 } from './PortalIcons';
 
-export type PortalView = 'dashboard' | 'course' | 'sql-practice' | 'submissions' | 'admin';
+export type PortalView =
+  | 'dashboard'
+  | 'course'
+  | 'sql-practice'
+  | 'python-practice'
+  | 'submissions'
+  | 'admin';
 
 type PortalShellProps = {
   user: CustomUser;
@@ -22,13 +28,16 @@ type PortalShellProps = {
   onSignOut: () => void;
   topbarTitle?: string;
   sidebarContent?: ReactNode;
+  sidebarCollapsed?: boolean;
+  onToggleSidebar?: () => void;
   children: ReactNode;
 };
 
 const VIEW_META: Record<PortalView, { group: string; label: string }> = {
   dashboard: { group: 'Workspace', label: 'Overview' },
   course: { group: 'Workspace', label: 'My course' },
-  'sql-practice': { group: 'Workspace', label: 'SQL practice' },
+  'sql-practice': { group: 'Workspace', label: 'Practice lab' },
+  'python-practice': { group: 'Workspace', label: 'Practice lab' },
   submissions: { group: 'Workspace', label: 'Submissions' },
   admin: { group: 'Administration', label: 'Admin requests' },
 };
@@ -47,6 +56,8 @@ export function PortalShell({
   onSignOut,
   topbarTitle,
   sidebarContent,
+  sidebarCollapsed = false,
+  onToggleSidebar,
   children,
 }: PortalShellProps) {
   const isAdmin = user.role === 'admin';
@@ -84,7 +95,7 @@ export function PortalShell({
   }, [drawerOpen, menuOpen]);
 
   return (
-    <div className="portal-shell">
+    <div className={`portal-shell${sidebarCollapsed ? ' is-sidebar-collapsed' : ''}`}>
       {drawerOpen && (
         <div
           className="portal-drawer-backdrop"
@@ -139,11 +150,15 @@ export function PortalShell({
                   </button>
                   <button
                     type="button"
-                    className={activeView === 'sql-practice' ? 'active' : ''}
+                    className={
+                      activeView === 'sql-practice' || activeView === 'python-practice'
+                        ? 'active'
+                        : ''
+                    }
                     onClick={() => navigateAndClose('sql-practice')}
                   >
-                    <IconDatabase />
-                    <span>SQL practice</span>
+                    <IconTerminal />
+                    <span>Practice lab</span>
                   </button>
                   <button
                     type="button"
@@ -207,6 +222,18 @@ export function PortalShell({
             >
               <IconMenu size={18} />
             </button>
+            {onToggleSidebar && (
+              <button
+                type="button"
+                className="portal-sidebar-toggle"
+                onClick={onToggleSidebar}
+                aria-pressed={sidebarCollapsed}
+                title={sidebarCollapsed ? 'Show sidebar' : 'Hide sidebar for wider workspace'}
+              >
+                <IconMenu size={15} />
+                <span>{sidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}</span>
+              </button>
+            )}
             <div className="portal-breadcrumb" aria-label="Breadcrumb">
               <button
                 type="button"

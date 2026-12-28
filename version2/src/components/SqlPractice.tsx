@@ -206,10 +206,6 @@ export function SqlPractice({
   ]);
   const [activeWsId, setActiveWsId] = useState('ws-1');
 
-  useEffect(() => {
-    if (initialSql) onConsumeInitialSql?.();
-  }, [initialSql, onConsumeInitialSql]);
-
   const [resultTab, setResultTab] = useState<ResultTab>('results');
   const [result, setResult] = useState<SqlQueryResult | null>(null);
   const [queryError, setQueryError] = useState('');
@@ -251,6 +247,35 @@ export function SqlPractice({
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(''), 2600);
   }, []);
+
+  useEffect(() => {
+    if (!initialSql) return;
+    const baseName =
+      initialSql.fileName.replace(/\.sql$/i, '').trim() || `Worksheet ${nextId}`;
+    setWorksheets((current) => {
+      const existing = current.find(
+        (ws) => ws.name === baseName && ws.sql === initialSql.sql,
+      );
+      if (existing) {
+        setActiveWsId(existing.id);
+        return current;
+      }
+      if (
+        current.length === 1 &&
+        !current[0].dirty &&
+        current[0].sql === PRACTICE_DATABASES.retail.defaultQuery
+      ) {
+        const updated = [{ ...current[0], name: baseName, sql: initialSql.sql, dirty: true }];
+        setActiveWsId(current[0].id);
+        return updated;
+      }
+      const id = `ws-${nextId++}`;
+      setActiveWsId(id);
+      return [...current, { id, name: baseName, sql: initialSql.sql, dirty: true }];
+    });
+    notify(`Opened "${initialSql.fileName}" in SQL Studio.`);
+    onConsumeInitialSql?.();
+  }, [initialSql, notify, onConsumeInitialSql]);
 
   const pushLog = useCallback((level: LogEntry['level'], message: string) => {
     setLogs((current) => [
@@ -771,6 +796,26 @@ export function SqlPractice({
       );
     });
   }, [guideFilter, guideSearch]);
+
+  const handleExportSqlGuide = () => {
+    const lines = [
+      '# SQL Built-in Functions & Clauses Reference',
+      '',
+      ...filteredGuide.map(
+        (item) => `- **\`${item.name}\`** (\`${item.category}\`) — \`${item.syntax}\`: ${item.description}`,
+      ),
+    ];
+    const blob = new Blob([`${lines.join('\n')}\n`], {
+      type: 'text/markdown;charset=utf-8;',
+    });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = 'sql-functions-guide.md';
+    link.click();
+    URL.revokeObjectURL(url);
+    notify('Exported SQL reference (.md).');
+  };
 
   const activeChallenge = SQL_CHALLENGES.find((c) => c.id === activeChallengeId) ?? null;
 
@@ -1406,31 +1451,41 @@ export function SqlPractice({
                           </button>
                         ))}
                       </div>
-                      <div className="ss-guide-search">
-                        <IconSearch size={12} />
-                        <input
-                          type="text"
-                          value={guideSearch}
-                          onChange={(e) => setGuideSearch(e.target.value)}
-                          placeholder="Find COUNT, DISTINCT, MIN..."
-                        />
+                      <div className="py-guide-right">
+                        <div className="ss-guide-search">
+                          <IconSearch size={12} />
+                          <input
+                            type="text"
+                            value={guideSearch}
+                            onChange={(e) => setGuideSearch(e.target.value)}
+                            placeholder="Find COUNT, DISTINCT, MIN..."
+                          />
+                        </div>
+                        <button
+                          type="button"
+                          className="ss-tool-btn"
+                          onClick={handleExportSqlGuide}
+                          title="Export this SQL functions reference as Markdown"
+                        >
+                          <IconDownload size={12} />
+                          Export .md
+                        </button>
                       </div>
                     </div>
 
-                    <div className="ss-ch-grid">
+                    <div className="py-ref-grid">
                       {filteredGuide.map((item) => (
-                        <article className="ss-guide-card" key={item.id}>
-                          <div className="ss-guide-head">
-                            <strong>{item.name}</strong>
-                            <span className="ss-guide-cat">{item.category}</span>
+                        <div className="py-ref-chip" key={item.id} title={item.description}>
+                          <div className="py-ref-main">
+                            <code className="py-ref-name">{item.name}</code>
+                            <span className="py-ref-syntax">{item.syntax}</span>
                           </div>
-                          <code className="ss-guide-syntax">{item.syntax}</code>
-                          <small>{item.description}</small>
-                          <div className="ss-guide-actions">
+                          <div className="py-ref-actions">
                             <button
                               type="button"
                               className="ss-mini-btn"
                               onClick={() => insertAtCursor(item.name.replace(/\(\)$/, '('))}
+                              title={`Insert ${item.name}`}
                             >
                               Insert
                             </button>
@@ -1438,11 +1493,12 @@ export function SqlPractice({
                               type="button"
                               className="ss-mini-btn is-run"
                               onClick={() => loadGuideExample(item)}
+                              title={item.description}
                             >
-                              Try example ↗
+                              Run ↗
                             </button>
                           </div>
-                        </article>
+                        </div>
                       ))}
                     </div>
 

@@ -34,6 +34,7 @@ const PORTAL_HASH_TO_VIEW: Record<string, PortalView> = {
   '#portal': 'dashboard',
   '#portal-course': 'course',
   '#portal-sql-practice': 'sql-practice',
+  '#portal-python-practice': 'python-practice',
   '#portal-submissions': 'submissions',
   '#portal-admin': 'admin',
 };
@@ -42,6 +43,7 @@ const PORTAL_VIEW_TO_HASH: Record<PortalView, string> = {
   dashboard: '#portal',
   course: '#portal-course',
   'sql-practice': '#portal-sql-practice',
+  'python-practice': '#portal-python-practice',
   submissions: '#portal-submissions',
   admin: '#portal-admin',
 };

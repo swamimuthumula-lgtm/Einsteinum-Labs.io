@@ -61,6 +61,8 @@ type DatabaseCourseViewProps = {
   user: CustomUser;
   onAuthExpired: () => void;
   onSidebarChange?: (content: ReactNode) => void;
+  focusMode?: boolean;
+  onToggleFocusMode?: () => void;
 };
 
 function countTopicResources(topic: CurriculumVideoTopic): number {
@@ -76,6 +78,8 @@ export function DatabaseCourseView({
   user,
   onAuthExpired,
   onSidebarChange,
+  focusMode = false,
+  onToggleFocusMode,
 }: DatabaseCourseViewProps) {
   const [courses, setCourses] = useState<CourseRow[]>([]);
   const [enrollments, setEnrollments] = useState<StudentEnrollment[]>([]);
@@ -599,6 +603,8 @@ export function DatabaseCourseView({
           progressMessage={progressMessage}
           onSelectTopic={selectTopicById}
           onToggleComplete={activeEnrollment ? () => void toggleTopicComplete() : undefined}
+          focusMode={focusMode}
+          onToggleFocusMode={onToggleFocusMode}
           onEditTopic={
             isAdmin
               ? () =>
