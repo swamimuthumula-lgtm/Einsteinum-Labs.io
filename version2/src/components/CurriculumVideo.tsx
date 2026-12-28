@@ -12,6 +12,7 @@ import {
   IconTerminal,
 } from './PortalIcons';
 import { PracticeStudio, type PracticeDataFile, type PracticeMode } from './PracticeStudio';
+import { YouTubeCleanPlayer } from './YouTubeCleanPlayer';
 import { getResourceKind, isDataResource, parseIpynbCells } from '../lib/notebook';
 import { resolveVideoSource } from '../lib/videoEmbed';
 
@@ -387,7 +388,12 @@ export function CurriculumVideo({
           )}
 
           <div className="portal-video-stage">
-            {video.kind === 'embed' ? (
+            {video.kind === 'embed' && video.provider === 'youtube' && video.youtubeId ? (
+              <YouTubeCleanPlayer
+                videoId={video.youtubeId}
+                title={activeRecording?.title || topic.title}
+              />
+            ) : video.kind === 'embed' ? (
               <div className="portal-video-embed">
                 <iframe
                   src={video.src}

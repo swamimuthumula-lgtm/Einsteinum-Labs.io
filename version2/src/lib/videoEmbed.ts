@@ -12,6 +12,7 @@ export type ResolvedVideo =
       label: string;
       provider: VideoProvider;
       src: string;
+      youtubeId?: string;
       externalUrl?: string;
     }
   | {
@@ -71,7 +72,8 @@ export function resolveVideoSource(rawUrl?: string | null): ResolvedVideo {
         kind: 'embed',
         label: 'YouTube embed',
         provider: 'youtube',
-        src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0`,
+        youtubeId: id,
+        src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(id)}?rel=0&controls=0&modestbranding=1&iv_load_policy=3`,
       };
     }
   }
@@ -82,7 +84,8 @@ export function resolveVideoSource(rawUrl?: string | null): ResolvedVideo {
         kind: 'embed',
         label: 'YouTube embed',
         provider: 'youtube',
-        src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(vParam)}?rel=0`,
+        youtubeId: vParam,
+        src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(vParam)}?rel=0&controls=0&modestbranding=1&iv_load_policy=3`,
       };
     }
     const pathMatch = parsed.pathname.match(/^\/(?:embed|shorts|live)\/([^/?#]+)/);
@@ -91,7 +94,8 @@ export function resolveVideoSource(rawUrl?: string | null): ResolvedVideo {
         kind: 'embed',
         label: 'YouTube embed',
         provider: 'youtube',
-        src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(pathMatch[1])}?rel=0`,
+        youtubeId: pathMatch[1],
+        src: `https://www.youtube-nocookie.com/embed/${encodeURIComponent(pathMatch[1])}?rel=0&controls=0&modestbranding=1&iv_load_policy=3`,
       };
     }
   }

@@ -2345,6 +2345,143 @@
   color: var(--p-ink-2);
 }
 
+/* Clean Custom YouTube Lesson Player */
+.yt-clean-player {
+  display: flex;
+  flex-direction: column;
+  background: #0a141d;
+}
+
+.yt-clean-stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  width: 100%;
+  background: #0a141d;
+  cursor: pointer;
+  overflow: hidden;
+}
+
+.yt-clean-iframe-host,
+.yt-clean-iframe-host iframe {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  pointer-events: none;
+}
+
+.yt-clean-shield {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  background: transparent;
+}
+
+.yt-clean-cover {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 24px;
+  text-align: center;
+  background:
+    radial-gradient(circle at 50% 42%, rgba(13, 148, 136, 0.22), transparent 58%),
+    #0c1a25;
+  color: #ffffff;
+}
+
+.yt-clean-big-play {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 0;
+  border-radius: 999px;
+  background: var(--p-accent);
+  color: #ffffff;
+  cursor: pointer;
+  box-shadow: 0 10px 26px rgba(13, 148, 136, 0.35);
+  transition: transform 140ms ease, background 140ms ease;
+}
+
+.yt-clean-big-play svg {
+  margin-left: 3px;
+}
+
+.yt-clean-stage:hover .yt-clean-big-play:not(:disabled) {
+  transform: scale(1.06);
+  background: var(--p-accent-hover);
+}
+
+.yt-clean-cover strong {
+  font-size: 16px;
+  font-weight: 700;
+  max-width: 46ch;
+}
+
+.yt-clean-cover span {
+  font-size: 12.5px;
+  color: #9cb4c3;
+}
+
+.yt-clean-controls {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 14px;
+  background: #0f212e;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+  color: #e6eef5;
+}
+
+.yt-clean-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 28px;
+  padding: 0 10px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #f8fafc;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.yt-clean-btn:hover:not(:disabled) {
+  background: rgba(13, 148, 136, 0.25);
+  border-color: var(--p-accent);
+}
+
+.yt-clean-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.yt-clean-time {
+  font: 500 11.5px/1 'DM Mono', ui-monospace, monospace;
+  color: #b9cdd8;
+  white-space: nowrap;
+}
+
+.yt-clean-seek {
+  flex: 1;
+  min-width: 80px;
+  accent-color: var(--p-accent);
+  cursor: pointer;
+}
+
+.yt-clean-fs {
+  padding: 0 8px;
+}
+
 /* Right Sticky Rail */
 .portal-lesson-rail {
   position: sticky;
