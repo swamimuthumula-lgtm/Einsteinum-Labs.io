@@ -2368,49 +2368,16 @@
   width: 100%;
   height: 100%;
   border: 0;
+  z-index: 1;
   pointer-events: none;
 }
 
 .yt-clean-shield {
   position: absolute;
   inset: 0;
-  z-index: 2;
+  z-index: 5;
   background: transparent;
-}
-
-.yt-clean-mask-top {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  height: 56px;
-  z-index: 2;
-  background: linear-gradient(180deg, rgba(10, 20, 29, 0.98) 65%, rgba(10, 20, 29, 0));
-  pointer-events: none;
-}
-
-.yt-clean-mask-bl {
-  position: absolute;
-  bottom: 6px;
-  left: 10px;
-  width: 56px;
-  height: 48px;
-  border-radius: 10px;
-  z-index: 2;
-  background: #0a141d;
-  pointer-events: none;
-}
-
-.yt-clean-mask-br {
-  position: absolute;
-  bottom: 6px;
-  right: 8px;
-  width: 118px;
-  height: 44px;
-  border-radius: 8px;
-  z-index: 2;
-  background: #0a141d;
-  pointer-events: none;
+  cursor: pointer;
 }
 
 .yt-clean-cover {

@@ -250,13 +250,6 @@ export function YouTubeCleanPlayer({ videoId, title }: YouTubeCleanPlayerProps) 
       <div className="yt-clean-stage" onClick={togglePlay}>
         <div ref={hostRef} className="yt-clean-iframe-host" />
         <div className="yt-clean-shield" aria-hidden="true" />
-        {hasStarted && !playing && (
-          <>
-            <div className="yt-clean-mask-top" aria-hidden="true" />
-            <div className="yt-clean-mask-bl" aria-hidden="true" />
-            <div className="yt-clean-mask-br" aria-hidden="true" />
-          </>
-        )}
         {!hasStarted && (
           <div className="yt-clean-cover">
             <button
