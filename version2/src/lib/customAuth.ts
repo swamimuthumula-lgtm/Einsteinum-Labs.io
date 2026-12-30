@@ -65,16 +65,45 @@ export type SubmissionRecord = {
   course_topics?: { title: string; topic_number: number } | null;
 };
 
+export type StudentProgressSummary = {
+  userId: string;
+  fullName: string;
+  email: string;
+  lastActiveAt: string | null;
+  totalCompleted: number;
+  totalTopics: number;
+  overallPct: number;
+  courses: Array<{
+    courseId: string;
+    courseTitle: string;
+    completedCount: number;
+    totalCount: number;
+    progressPct: number;
+    completedTopics: Array<{
+      id: string;
+      title: string;
+      moduleTitle: string;
+      completedAt: string;
+    }>;
+  }>;
+};
+
 export type CustomAuthAction =
   | 'login'
   | 'signup'
+  | 'checkResetEmail'
+  | 'resetPasswordByEmail'
+  | 'requestPasswordReset'
+  | 'completePasswordReset'
   | 'logout'
   | 'me'
   | 'admin.listPending'
   | 'admin.listUsers'
+  | 'admin.listStudentProgress'
   | 'admin.updateApproval'
   | 'admin.enrollUser'
   | 'admin.approveAndEnroll'
+  | 'admin.issuePasswordResetCode'
   | 'admin.updateCourse'
   | 'admin.createModule'
   | 'admin.updateModule'
@@ -110,12 +139,18 @@ export type CustomAuthResponse = {
   enrollment?: { id: string; status: string; enrolled_at: string; course_id: string };
   enrollments?: StudentEnrollment[];
   progress?: LessonProgressRecord | LessonProgressRecord[];
+  studentProgress?: StudentProgressSummary[];
   course?: Record<string, unknown>;
   module?: Record<string, unknown>;
   topic?: Record<string, unknown>;
   submission?: SubmissionRecord;
   submissions?: SubmissionRecord[];
   deleted?: boolean;
+  verified?: boolean;
+  reset?: boolean;
+  resetCode?: string;
+  delivery?: 'email' | 'admin';
+  message?: string;
   url?: string;
   signedUrl?: string;
   publicUrl?: string;

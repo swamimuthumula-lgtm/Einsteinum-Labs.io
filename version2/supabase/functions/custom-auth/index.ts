@@ -80,6 +80,44 @@ class HttpError extends Error {
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: cors });
 
+function generateResetCode(): string {
+  const bytes = new Uint32Array(1);
+  crypto.getRandomValues(bytes);
+  return String(bytes[0] % 1_000_000).padStart(6, "0");
+}
+
+async function sendResetEmail(toEmail: string, fullName: string, code: string): Promise<boolean> {
+  const apiKey = Deno.env.get("RESEND_API_KEY")?.trim();
+  if (!apiKey) return false;
+  const fromEmail =
+    Deno.env.get("RESEND_FROM_EMAIL")?.trim() || "EinsteiniumLabs.io <onboarding@resend.dev>";
+
+  try {
+    const res = await fetch("https://api.resend.com/emails", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        from: fromEmail,
+        to: [toEmail],
+        subject: "Your EinsteiniumLabs.io password reset code",
+        html: `<div style="font-family:sans-serif;max-width:480px;margin:0 auto;padding:24px;color:#0f1f2b;">
+          <h2 style="margin:0 0 12px;">Reset your password</h2>
+          <p>Hi ${fullName || "there"},</p>
+          <p>Use this 6-digit verification code to reset your EinsteiniumLabs.io password. It expires in 15 minutes:</p>
+          <p style="font-size:28px;font-weight:700;letter-spacing:6px;background:#ebf7f6;color:#0a6e66;padding:14px 18px;border-radius:10px;text-align:center;">${code}</p>
+          <p style="font-size:13px;color:#5f7381;">If you did not request this, you can safely ignore this email.</p>
+        </div>`,
+      }),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
 async function digest(value: string): Promise<string> {
   const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
   return [...new Uint8Array(buf)].map((b) => b.toString(16).padStart(2, "0")).join("");
@@ -341,6 +379,215 @@ Deno.serve(async (req) => {
       return json({ token: rawToken, user: u });
     }
 
+    if (action === "checkResetEmail") {
+      if (!isValidEmail(email)) {
+        return json({ error: "Please enter a valid email address." }, 400);
+      }
+
+      const { data: targetUser, error: userErr } = await db
+        .from("users")
+        .select("id, email, approval_status")
+        .eq("email", email)
+        .maybeSingle();
+
+      if (userErr) throw userErr;
+      if (!targetUser) {
+        return json({ error: "No account found with this email address." }, 404);
+      }
+      if (targetUser.approval_status === "pending") {
+        return json(
+          { error: "Your account is pending admin approval. Password reset is available after approval." },
+          403,
+        );
+      }
+      if (targetUser.approval_status === "rejected") {
+        return json({ error: "Your account request was not approved." }, 403);
+      }
+
+      return json({ verified: true });
+    }
+
+    if (action === "resetPasswordByEmail") {
+      const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+      if (!isValidEmail(email)) {
+        return json({ error: "Please enter a valid email address." }, 400);
+      }
+      if (newPassword.length < 8) {
+        return json({ error: "New password must be at least 8 characters long." }, 400);
+      }
+
+      const { data: targetUser, error: userErr } = await db
+        .from("users")
+        .select("id, email, approval_status")
+        .eq("email", email)
+        .maybeSingle();
+
+      if (userErr) throw userErr;
+      if (!targetUser) {
+        return json({ error: "No account found with this email address." }, 404);
+      }
+      if (targetUser.approval_status !== "approved") {
+        return json(
+          {
+            error:
+              targetUser.approval_status === "pending"
+                ? "Your account is pending admin approval."
+                : "This account request was not approved.",
+          },
+          403,
+        );
+      }
+
+      const { data: resetOk, error: rpcErr } = await db.rpc("reset_custom_password", {
+        input_user_id: targetUser.id,
+        input_new_password: newPassword,
+      });
+      if (rpcErr) {
+        return json(
+          {
+            error: rpcErr.message.includes("reset_custom_password")
+              ? "Run supabase/migrations/008_password_resets.sql in Supabase SQL Editor first."
+              : rpcErr.message,
+          },
+          400,
+        );
+      }
+      if (!resetOk) {
+        return json({ error: "Unable to update password." }, 400);
+      }
+
+      await tryWriteAudit([
+        {
+          actor_user_id: targetUser.id,
+          action: "password.reset",
+          entity_type: "user",
+          entity_id: targetUser.id,
+          metadata: { email: targetUser.email },
+        },
+      ]);
+
+      return json({ reset: true });
+    }
+
+    if (action === "requestPasswordReset") {
+      if (!isValidEmail(email)) {
+        return json({ error: "Please enter a valid email address." }, 400);
+      }
+
+      const { data: targetUser } = await db
+        .from("users")
+        .select("id, full_name, email, approval_status")
+        .eq("email", email)
+        .maybeSingle();
+
+      const hasResend = Boolean(Deno.env.get("RESEND_API_KEY")?.trim());
+      if (targetUser && targetUser.approval_status !== "rejected") {
+        const code = generateResetCode();
+        const codeHash = await digest(code);
+        const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+        await db
+          .from("password_reset_tokens")
+          .update({ used_at: new Date().toISOString() })
+          .eq("user_id", targetUser.id)
+          .is("used_at", null);
+
+        const { error: insertErr } = await db.from("password_reset_tokens").insert({
+          user_id: targetUser.id,
+          code_hash: codeHash,
+          expires_at: expiresAt,
+        });
+        if (insertErr) {
+          return json(
+            {
+              error: insertErr.message.includes("password_reset_tokens")
+                ? "Run supabase/migrations/008_password_resets.sql in Supabase SQL Editor to enable password resets."
+                : insertErr.message,
+            },
+            400,
+          );
+        }
+
+        if (hasResend) {
+          const emailed = await sendResetEmail(targetUser.email, targetUser.full_name ?? "", code);
+          if (emailed) {
+            return json({
+              delivery: "email",
+              message: "If an account exists for that email, a 6-digit reset code has been sent.",
+            });
+          }
+        }
+      }
+
+      return json({
+        delivery: hasResend ? "email" : "admin",
+        message: hasResend
+          ? "If an account exists for that email, a 6-digit reset code has been sent."
+          : "Reset request recorded. Ask your administrator for a 6-digit reset code from Admin Requests, then enter it below.",
+      });
+    }
+
+    if (action === "completePasswordReset") {
+      const code = typeof body.code === "string" ? body.code.trim() : "";
+      const newPassword = typeof body.newPassword === "string" ? body.newPassword : "";
+      if (!isValidEmail(email) || !/^\d{6}$/.test(code)) {
+        return json({ error: "Valid email and 6-digit reset code are required." }, 400);
+      }
+      if (newPassword.length < 8) {
+        return json({ error: "New password must be at least 8 characters long." }, 400);
+      }
+
+      const { data: targetUser } = await db
+        .from("users")
+        .select("id, email")
+        .eq("email", email)
+        .maybeSingle();
+
+      if (!targetUser) {
+        return json({ error: "Invalid or expired reset code." }, 400);
+      }
+
+      const codeHash = await digest(code);
+      const { data: tokenRow, error: tokenErr } = await db
+        .from("password_reset_tokens")
+        .select("id, expires_at")
+        .eq("user_id", targetUser.id)
+        .eq("code_hash", codeHash)
+        .is("used_at", null)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (tokenErr || !tokenRow || new Date(tokenRow.expires_at).getTime() < Date.now()) {
+        return json({ error: "Invalid or expired reset code." }, 400);
+      }
+
+      const { data: resetOk, error: rpcErr } = await db.rpc("reset_custom_password", {
+        input_user_id: targetUser.id,
+        input_new_password: newPassword,
+      });
+      if (rpcErr || !resetOk) {
+        return json({ error: rpcErr?.message ?? "Unable to update password." }, 400);
+      }
+
+      await db
+        .from("password_reset_tokens")
+        .update({ used_at: new Date().toISOString() })
+        .eq("id", tokenRow.id);
+
+      await tryWriteAudit([
+        {
+          actor_user_id: targetUser.id,
+          action: "password.reset",
+          entity_type: "user",
+          entity_id: targetUser.id,
+          metadata: { email: targetUser.email },
+        },
+      ]);
+
+      return json({ reset: true });
+    }
+
     if (action === "logout") {
       if (body.token && typeof body.token === "string") {
         await db.from("user_sessions").delete().eq("token_hash", await digest(body.token));
@@ -518,6 +765,51 @@ Deno.serve(async (req) => {
       ]);
 
       return json({ user: updatedUser, enrollment });
+    }
+
+    if (action === "admin.issuePasswordResetCode") {
+      requireAdmin(user);
+      const targetUserId = typeof body.userId === "string" ? body.userId.trim() : "";
+      if (!targetUserId) {
+        return json({ error: "userId is required." }, 400);
+      }
+
+      const code = generateResetCode();
+      const codeHash = await digest(code);
+      const expiresAt = new Date(Date.now() + 15 * 60 * 1000).toISOString();
+
+      await db
+        .from("password_reset_tokens")
+        .update({ used_at: new Date().toISOString() })
+        .eq("user_id", targetUserId)
+        .is("used_at", null);
+
+      const { error: insertErr } = await db.from("password_reset_tokens").insert({
+        user_id: targetUserId,
+        code_hash: codeHash,
+        expires_at: expiresAt,
+      });
+      if (insertErr) {
+        return json(
+          {
+            error: insertErr.message.includes("password_reset_tokens")
+              ? "Run supabase/migrations/008_password_resets.sql in Supabase SQL Editor first."
+              : insertErr.message,
+          },
+          400,
+        );
+      }
+
+      await tryWriteAudit([
+        {
+          actor_user_id: user.id,
+          action: "password.reset_code_issued",
+          entity_type: "user",
+          entity_id: targetUserId,
+        },
+      ]);
+
+      return json({ resetCode: code, expiresInMinutes: 15 });
     }
 
     if (action === "admin.updateCourse") {
@@ -1114,21 +1406,47 @@ Deno.serve(async (req) => {
 
     if (action === "student.updateProgress") {
       requireApproved(user);
-      if (!body.enrollmentId || !body.topicId) {
-        return json({ error: "enrollmentId and topicId are required." }, 400);
+      if (!body.topicId) {
+        return json({ error: "topicId is required." }, 400);
       }
       if (typeof body.completed !== "boolean") {
         return json({ error: "completed must be a boolean." }, 400);
       }
 
-      const { data: enrollment, error: enrollError } = await db
-        .from("enrollments")
-        .select("id, course_id, status")
-        .eq("id", body.enrollmentId)
-        .eq("user_id", user.id)
-        .eq("status", "active")
-        .maybeSingle();
-      if (enrollError) throw enrollError;
+      let enrollment: { id: string; course_id: string; status: string } | null = null;
+      if (body.enrollmentId) {
+        const { data, error: enrollError } = await db
+          .from("enrollments")
+          .select("id, course_id, status")
+          .eq("id", body.enrollmentId)
+          .eq("user_id", user.id)
+          .eq("status", "active")
+          .maybeSingle();
+        if (enrollError) throw enrollError;
+        enrollment = data;
+      } else if (typeof body.courseId === "string" && body.courseId.trim()) {
+        const targetCourseId = body.courseId.trim();
+        const { data: existing, error: enrollError } = await db
+          .from("enrollments")
+          .select("id, course_id, status")
+          .eq("user_id", user.id)
+          .eq("course_id", targetCourseId)
+          .eq("status", "active")
+          .maybeSingle();
+        if (enrollError) throw enrollError;
+        if (existing) {
+          enrollment = existing;
+        } else {
+          const { data: created, error: createErr } = await db
+            .from("enrollments")
+            .insert({ user_id: user.id, course_id: targetCourseId, status: "active" })
+            .select("id, course_id, status")
+            .single();
+          if (createErr) throw createErr;
+          enrollment = created;
+        }
+      }
+
       if (!enrollment) return json({ error: "Active enrollment not found." }, 404);
 
       // Verify topic belongs to the enrolled course.
@@ -1155,7 +1473,134 @@ Deno.serve(async (req) => {
         .select("id, enrollment_id, topic_id, completed_at, last_viewed_at")
         .single();
       if (error) throw error;
-      return json({ progress: data });
+      return json({ progress: data, enrollment });
+    }
+
+    if (action === "admin.listStudentProgress") {
+      requireAdmin(user);
+
+      const [usersRes, enrollRes, coursesRes, modulesRes, topicsRes, progressRes] = await Promise.all([
+        db
+          .from("users")
+          .select("id, full_name, email, role, approval_status, created_at")
+          .eq("approval_status", "approved")
+          .neq("role", "admin")
+          .order("full_name", { ascending: true }),
+        db.from("enrollments").select("id, user_id, course_id, status"),
+        db.from("courses").select("id, title, slug"),
+        db.from("course_modules").select("id, course_id, title, module_number"),
+        db.from("course_topics").select("id, module_id, title, topic_number"),
+        db.from("lesson_progress").select("enrollment_id, topic_id, completed_at, last_viewed_at"),
+      ]);
+
+      if (usersRes.error) throw usersRes.error;
+      if (enrollRes.error) throw enrollRes.error;
+      if (coursesRes.error) throw coursesRes.error;
+      if (modulesRes.error) throw modulesRes.error;
+      if (topicsRes.error) throw topicsRes.error;
+      if (progressRes.error) throw progressRes.error;
+
+      const courseMap = new Map(
+        (coursesRes.data ?? []).map((c) => [c.id, c]),
+      );
+      const moduleMap = new Map(
+        (modulesRes.data ?? []).map((m) => [m.id, m]),
+      );
+      const topicsByCourse = new Map<string, Array<{ id: string; title: string; moduleTitle: string }>>();
+      const topicMetaMap = new Map<string, { id: string; title: string; moduleTitle: string }>();
+
+      for (const t of topicsRes.data ?? []) {
+        const mod = moduleMap.get(t.module_id);
+        if (!mod) continue;
+        const meta = { id: t.id, title: t.title, moduleTitle: mod.title };
+        topicMetaMap.set(t.id, meta);
+        const list = topicsByCourse.get(mod.course_id) ?? [];
+        list.push(meta);
+        topicsByCourse.set(mod.course_id, list);
+      }
+
+      const progressByEnrollment = new Map<
+        string,
+        Array<{ topic_id: string; completed_at: string | null; last_viewed_at: string }>
+      >();
+      for (const p of progressRes.data ?? []) {
+        const list = progressByEnrollment.get(p.enrollment_id) ?? [];
+        list.push(p);
+        progressByEnrollment.set(p.enrollment_id, list);
+      }
+
+      const enrollmentsByUser = new Map<
+        string,
+        Array<{ id: string; user_id: string; course_id: string; status: string }>
+      >();
+      for (const e of enrollRes.data ?? []) {
+        if (e.status === "revoked") continue;
+        const list = enrollmentsByUser.get(e.user_id) ?? [];
+        list.push(e);
+        enrollmentsByUser.set(e.user_id, list);
+      }
+
+      const studentProgress = (usersRes.data ?? []).map((student) => {
+        const userEnrollments = enrollmentsByUser.get(student.id) ?? [];
+        let totalCompleted = 0;
+        let totalTopics = 0;
+        let lastActiveAt: string | null = null;
+
+        const courses = userEnrollments.map((enr) => {
+          const course = courseMap.get(enr.course_id);
+          const courseTopics = topicsByCourse.get(enr.course_id) ?? [];
+          const progRows = progressByEnrollment.get(enr.id) ?? [];
+
+          const completedTopics: Array<{
+            id: string;
+            title: string;
+            moduleTitle: string;
+            completedAt: string;
+          }> = [];
+
+          for (const row of progRows) {
+            if (row.last_viewed_at && (!lastActiveAt || row.last_viewed_at > lastActiveAt)) {
+              lastActiveAt = row.last_viewed_at;
+            }
+            if (row.completed_at) {
+              const meta = topicMetaMap.get(row.topic_id);
+              completedTopics.push({
+                id: row.topic_id,
+                title: meta?.title ?? "Class lesson",
+                moduleTitle: meta?.moduleTitle ?? "",
+                completedAt: row.completed_at,
+              });
+            }
+          }
+
+          const courseTotal = courseTopics.length;
+          const courseDone = completedTopics.length;
+          totalCompleted += courseDone;
+          totalTopics += courseTotal;
+
+          return {
+            courseId: enr.course_id,
+            courseTitle: course?.title ?? "Course",
+            completedCount: courseDone,
+            totalCount: courseTotal,
+            progressPct: courseTotal > 0 ? Math.round((courseDone / courseTotal) * 100) : 0,
+            completedTopics,
+          };
+        });
+
+        return {
+          userId: student.id,
+          fullName: student.full_name || "Learner",
+          email: student.email,
+          lastActiveAt,
+          totalCompleted,
+          totalTopics,
+          overallPct: totalTopics > 0 ? Math.round((totalCompleted / totalTopics) * 100) : 0,
+          courses,
+        };
+      });
+
+      return json({ studentProgress });
     }
 
     // ---------------- Submissions Actions ----------------

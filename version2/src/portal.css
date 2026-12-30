@@ -2484,6 +2484,157 @@
   padding: 0 8px;
 }
 
+/* Lesson & Admin Progress Bars */
+.portal-lesson-progress-box {
+  margin-top: 14px;
+  padding-top: 12px;
+  border-top: 1px solid var(--p-border);
+  display: grid;
+  gap: 6px;
+}
+
+.portal-lesson-progress-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--p-muted);
+}
+
+.portal-lesson-progress-head strong {
+  color: var(--p-ink);
+  font-family: 'DM Mono', ui-monospace, monospace;
+}
+
+.portal-progress-track {
+  width: 100%;
+  height: 7px;
+  border-radius: 999px;
+  background: var(--p-subtle);
+  overflow: hidden;
+}
+
+.portal-progress-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: var(--p-accent);
+  transition: width 220ms ease;
+}
+
+.portal-progress-toolbar {
+  padding: 12px 18px;
+  border-bottom: 1px solid var(--p-border);
+}
+
+.portal-admin-progress-list {
+  display: grid;
+}
+
+.portal-admin-progress-card {
+  border-bottom: 1px solid var(--p-border);
+}
+
+.portal-admin-progress-card:last-child {
+  border-bottom: 0;
+}
+
+.portal-admin-progress-row {
+  display: grid;
+  grid-template-columns: 38px minmax(180px, 1.1fr) minmax(200px, 1fr) auto;
+  align-items: center;
+  gap: 14px;
+  padding: 14px 18px;
+}
+
+.portal-admin-progress-identity {
+  min-width: 0;
+}
+
+.portal-admin-progress-identity b {
+  display: block;
+  font-size: 14px;
+  color: var(--p-ink);
+}
+
+.portal-admin-progress-identity small {
+  display: block;
+  font-size: 12px;
+  color: var(--p-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.portal-admin-progress-meter {
+  display: grid;
+  gap: 5px;
+}
+
+.portal-admin-progress-details {
+  padding: 0 18px 16px 70px;
+  display: grid;
+  gap: 10px;
+}
+
+.portal-admin-course-prog {
+  padding: 12px 14px;
+  border: 1px solid var(--p-border);
+  border-radius: var(--p-radius-sm);
+  background: var(--p-canvas);
+  display: grid;
+  gap: 8px;
+}
+
+.portal-admin-course-prog-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 13px;
+}
+
+.portal-admin-course-prog-head span {
+  font: 600 11.5px/1 'DM Mono', ui-monospace, monospace;
+  color: var(--p-accent-ink);
+}
+
+.portal-admin-completed-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+}
+
+.portal-admin-completed-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12.5px;
+  color: var(--p-ink-2);
+  padding-top: 6px;
+  border-top: 1px solid var(--p-border);
+}
+
+.portal-admin-completed-list li small {
+  color: var(--p-muted);
+  white-space: nowrap;
+}
+
+@media (max-width: 820px) {
+  .portal-admin-progress-row {
+    grid-template-columns: 38px 1fr;
+  }
+  .portal-admin-progress-meter {
+    grid-column: 1 / -1;
+  }
+  .portal-admin-progress-details {
+    padding-left: 18px;
+  }
+}
+
 /* Right Sticky Rail */
 .portal-lesson-rail {
   position: sticky;

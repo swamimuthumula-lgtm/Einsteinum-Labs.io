@@ -530,11 +530,7 @@ export function DatabaseCourseView({
   }, [onSidebarChange]);
 
   const toggleTopicComplete = useCallback(async () => {
-    if (!selectedTopic) return;
-    if (!activeEnrollment) {
-      setProgressMessage('Progress saving requires an active course enrollment.');
-      return;
-    }
+    if (!selectedTopic || !selectedCourseId) return;
     const token = getCustomToken();
     if (!token) {
       onAuthExpired();
@@ -545,19 +541,32 @@ export function DatabaseCourseView({
     setSavingProgress(true);
     setProgressMessage('');
     try {
-      await customAuth('student.updateProgress', {
+      const res = await customAuth('student.updateProgress', {
         token,
-        enrollmentId: activeEnrollment.id,
+        ...(activeEnrollment ? { enrollmentId: activeEnrollment.id } : { courseId: selectedCourseId }),
         topicId: selectedTopic.id,
         completed: nextCompleted,
       });
+      if (res.enrollment && !activeEnrollment) {
+        setEnrollments((prev) => [
+          ...prev,
+          {
+            id: res.enrollment!.id,
+            status: res.enrollment!.status as StudentEnrollment['status'],
+            enrolled_at: res.enrollment!.enrolled_at,
+            completed_at: null,
+            course_id: res.enrollment!.course_id,
+            courses: null,
+          },
+        ]);
+      }
       setCompletedIds((current) => {
         const next = new Set(current);
         if (nextCompleted) next.add(selectedTopic.id);
         else next.delete(selectedTopic.id);
         return next;
       });
-      setProgressMessage(nextCompleted ? 'Topic marked complete.' : 'Topic marked incomplete.');
+      setProgressMessage(nextCompleted ? 'Class marked complete!' : 'Class marked incomplete.');
     } catch (err) {
       if (err instanceof CustomAuthError && err.status === 401) {
         onAuthExpired();
@@ -567,7 +576,7 @@ export function DatabaseCourseView({
     } finally {
       setSavingProgress(false);
     }
-  }, [activeEnrollment, completedIds, onAuthExpired, selectedTopic]);
+  }, [activeEnrollment, completedIds, onAuthExpired, selectedCourseId, selectedTopic]);
 
   const filteredModules = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -610,10 +619,12 @@ export function DatabaseCourseView({
           prevTopic={prevTopic}
           nextTopic={nextTopic}
           completed={completedIds.has(selectedTopic.id)}
+          completedCount={flatTopics.filter((t) => completedIds.has(t.id)).length}
+          totalTopics={flatTopics.length}
           saving={savingProgress}
           progressMessage={progressMessage}
           onSelectTopic={selectTopicById}
-          onToggleComplete={activeEnrollment ? () => void toggleTopicComplete() : undefined}
+          onToggleComplete={() => void toggleTopicComplete()}
           focusMode={focusMode}
           onToggleFocusMode={onToggleFocusMode}
           onEditTopic={

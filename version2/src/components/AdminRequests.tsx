@@ -1,14 +1,15 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   customAuth,
   CustomAuthError,
   getCustomToken,
   type AdminUserRecord,
+  type StudentProgressSummary,
 } from '../lib/customAuth';
 import { COURSES_DATA } from '../data/coursesData';
 import { PortalListSkeleton } from './PortalSkeleton';
 
-type Filter = 'pending' | 'approved' | 'rejected' | 'all';
+type Filter = 'pending' | 'approved' | 'rejected' | 'all' | 'progress';
 
 type AdminRequestsProps = {
   onAuthExpired: () => void;
@@ -19,6 +20,9 @@ export function AdminRequests({ onAuthExpired }: AdminRequestsProps) {
   const [refreshTick, setRefreshTick] = useState(0);
   const [loadedKey, setLoadedKey] = useState('');
   const [users, setUsers] = useState<AdminUserRecord[]>([]);
+  const [progressRows, setProgressRows] = useState<StudentProgressSummary[]>([]);
+  const [progressQuery, setProgressQuery] = useState('');
+  const [expandedUserId, setExpandedUserId] = useState<string | null>(null);
   const [courseByUser, setCourseByUser] = useState<Record<string, string>>({});
   const [busyId, setBusyId] = useState<string | null>(null);
   const [error, setError] = useState('');
@@ -38,6 +42,15 @@ export function AdminRequests({ onAuthExpired }: AdminRequestsProps) {
       }
 
       try {
+        if (filter === 'progress') {
+          const res = await customAuth('admin.listStudentProgress', { token });
+          if (!cancelled) {
+            setError('');
+            setProgressRows(res.studentProgress ?? []);
+          }
+          return;
+        }
+
         let nextUsers: AdminUserRecord[] = [];
         try {
           const res = await customAuth('admin.listUsers', { token, filter });
@@ -142,6 +155,48 @@ export function AdminRequests({ onAuthExpired }: AdminRequestsProps) {
     }
   };
 
+  const issueResetCode = async (userId: string, userEmail: string | null) => {
+    const token = getCustomToken();
+    if (!token) {
+      onAuthExpired();
+      return;
+    }
+    setBusyId(userId);
+    setMessage('');
+    setError('');
+    try {
+      const res = await customAuth('admin.issuePasswordResetCode', { token, userId });
+      setMessage(
+        `One-time reset code for ${userEmail || 'learner'}: ${res.resetCode} (expires in 15 minutes).`,
+      );
+    } catch (err) {
+      if (err instanceof CustomAuthError && err.status === 401) {
+        onAuthExpired();
+        return;
+      }
+      setError(err instanceof Error ? err.message : 'Unable to issue reset code.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
+  const filteredProgress = useMemo(() => {
+    const q = progressQuery.trim().toLowerCase();
+    if (!q) return progressRows;
+    return progressRows.filter(
+      (row) =>
+        row.fullName.toLowerCase().includes(q) ||
+        row.email.toLowerCase().includes(q) ||
+        row.courses.some((c) => c.courseTitle.toLowerCase().includes(q)),
+    );
+  }, [progressQuery, progressRows]);
+
+  const avgCompletionPct = useMemo(() => {
+    if (progressRows.length === 0) return 0;
+    const sum = progressRows.reduce((acc, r) => acc + r.overallPct, 0);
+    return Math.round(sum / progressRows.length);
+  }, [progressRows]);
+
   return (
     <div className="portal-content">
       <div className="portal-page-heading">
@@ -160,7 +215,7 @@ export function AdminRequests({ onAuthExpired }: AdminRequestsProps) {
       </div>
 
       <div className="portal-filter-tabs" role="tablist" aria-label="Filter learners by status">
-        {(['pending', 'approved', 'rejected', 'all'] as Filter[]).map((item) => (
+        {(['pending', 'approved', 'rejected', 'all', 'progress'] as Filter[]).map((item) => (
           <button
             type="button"
             key={item}
@@ -169,7 +224,7 @@ export function AdminRequests({ onAuthExpired }: AdminRequestsProps) {
             className={filter === item ? 'active' : ''}
             onClick={() => setFilter(item)}
           >
-            {item[0].toUpperCase() + item.slice(1)}
+            {item === 'progress' ? 'Student progress' : item[0].toUpperCase() + item.slice(1)}
           </button>
         ))}
       </div>
@@ -187,14 +242,133 @@ export function AdminRequests({ onAuthExpired }: AdminRequestsProps) {
 
       <section className="portal-panel portal-table">
         <div className="portal-panel-heading">
-          <h2>{filter === 'all' ? 'All learners' : `${filter[0].toUpperCase() + filter.slice(1)} learners`}</h2>
+          <h2>
+            {filter === 'progress'
+              ? 'Student progress details'
+              : filter === 'all'
+                ? 'All learners'
+                : `${filter[0].toUpperCase() + filter.slice(1)} learners`}
+          </h2>
           <span className="portal-count-pill">
-            {loading ? 'Loading…' : `${users.length} record${users.length === 1 ? '' : 's'}`}
+            {loading
+              ? 'Loading…'
+              : filter === 'progress'
+                ? `${filteredProgress.length} student${filteredProgress.length === 1 ? '' : 's'} · Avg ${avgCompletionPct}%`
+                : `${users.length} record${users.length === 1 ? '' : 's'}`}
           </span>
         </div>
 
+        {filter === 'progress' && !loading && (
+          <div className="portal-progress-toolbar">
+            <input
+              type="search"
+              className="portal-transcript-search"
+              value={progressQuery}
+              onChange={(e) => setProgressQuery(e.target.value)}
+              placeholder="Search student name, email, or course…"
+              aria-label="Search student progress"
+            />
+          </div>
+        )}
+
         {loading ? (
-          <PortalListSkeleton rows={4} label="Loading learner requests…" />
+          <PortalListSkeleton rows={4} label="Loading learner data…" />
+        ) : filter === 'progress' ? (
+          filteredProgress.length === 0 ? (
+            <p className="portal-muted portal-empty-note">
+              No approved learners found matching your filter.
+            </p>
+          ) : (
+            <div className="portal-admin-progress-list">
+              {filteredProgress.map((student) => {
+                const isExpanded = expandedUserId === student.userId;
+                const initials = student.fullName
+                  .split(/\s+/)
+                  .map((part) => part[0])
+                  .join('')
+                  .slice(0, 2)
+                  .toUpperCase();
+
+                return (
+                  <div key={student.userId} className="portal-admin-progress-card">
+                    <div className="portal-admin-progress-row">
+                      <span className="portal-avatar">{initials}</span>
+                      <div className="portal-admin-progress-identity">
+                        <b>{student.fullName}</b>
+                        <small>
+                          {student.email}
+                          {student.lastActiveAt
+                            ? ` · Active ${new Date(student.lastActiveAt).toLocaleDateString()}`
+                            : ''}
+                        </small>
+                      </div>
+
+                      <div className="portal-admin-progress-meter">
+                        <div className="portal-lesson-progress-head">
+                          <span>
+                            {student.totalCompleted}/{student.totalTopics} classes completed
+                          </span>
+                          <strong>{student.overallPct}%</strong>
+                        </div>
+                        <div className="portal-progress-track">
+                          <div
+                            className="portal-progress-fill"
+                            style={{ width: `${Math.min(100, student.overallPct)}%` }}
+                          />
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="portal-secondary"
+                        onClick={() =>
+                          setExpandedUserId(isExpanded ? null : student.userId)
+                        }
+                      >
+                        {isExpanded ? 'Hide details' : 'View details'}
+                      </button>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="portal-admin-progress-details">
+                        {student.courses.length === 0 ? (
+                          <p className="portal-muted">No active course enrollments yet.</p>
+                        ) : (
+                          student.courses.map((course) => (
+                            <div key={course.courseId} className="portal-admin-course-prog">
+                              <div className="portal-admin-course-prog-head">
+                                <strong>{course.courseTitle}</strong>
+                                <span>
+                                  {course.completedCount}/{course.totalCount} classes ({course.progressPct}%)
+                                </span>
+                              </div>
+                              {course.completedTopics.length > 0 ? (
+                                <ul className="portal-admin-completed-list">
+                                  {course.completedTopics.map((topic) => (
+                                    <li key={topic.id}>
+                                      <span>
+                                        <b>{topic.title}</b>
+                                        {topic.moduleTitle ? ` · ${topic.moduleTitle}` : ''}
+                                      </span>
+                                      <small>
+                                        Completed {new Date(topic.completedAt).toLocaleString()}
+                                      </small>
+                                    </li>
+                                  ))}
+                                </ul>
+                              ) : (
+                                <small className="portal-muted">No classes completed yet.</small>
+                              )}
+                            </div>
+                          ))
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )
         ) : users.length === 0 ? (
           <p className="portal-muted portal-empty-note">
             {error ? 'Unable to display records until the error above is resolved.' : `No ${filter === 'all' ? '' : `${filter} `}accounts found.`}
@@ -286,14 +460,25 @@ export function AdminRequests({ onAuthExpired }: AdminRequestsProps) {
                       </button>
                     )}
                     {record.approval_status === 'approved' && record.role !== 'admin' && (
-                      <button
-                        type="button"
-                        className="portal-secondary"
-                        disabled={isBusy}
-                        onClick={() => void updateStatus(record.id, 'rejected')}
-                      >
-                        Revoke
-                      </button>
+                      <>
+                        <button
+                          type="button"
+                          className="portal-secondary"
+                          disabled={isBusy}
+                          onClick={() => void issueResetCode(record.id, record.email)}
+                          title="Generate a 15-minute 6-digit password reset code"
+                        >
+                          Reset code
+                        </button>
+                        <button
+                          type="button"
+                          className="portal-secondary"
+                          disabled={isBusy}
+                          onClick={() => void updateStatus(record.id, 'rejected')}
+                        >
+                          Revoke
+                        </button>
+                      </>
                     )}
                   </div>
                 )}

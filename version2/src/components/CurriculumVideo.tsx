@@ -122,6 +122,8 @@ type CurriculumVideoProps = {
   prevTopic?: NavTopic | null;
   nextTopic?: NavTopic | null;
   completed?: boolean;
+  completedCount?: number;
+  totalTopics?: number;
   saving?: boolean;
   progressMessage?: string;
   onSelectTopic?: (topicId: string) => void;
@@ -140,6 +142,8 @@ export function CurriculumVideo({
   prevTopic = null,
   nextTopic = null,
   completed = false,
+  completedCount = 0,
+  totalTopics = 0,
   saving = false,
   progressMessage,
   onSelectTopic,
@@ -309,7 +313,7 @@ export function CurriculumVideo({
           {onToggleComplete && (
             <button
               type="button"
-              className={completed ? 'portal-secondary' : 'portal-primary'}
+              className={completed ? 'portal-secondary is-active' : 'portal-primary'}
               onClick={onToggleComplete}
               disabled={saving}
             >
@@ -320,7 +324,9 @@ export function CurriculumVideo({
                   <IconCheck size={14} /> Completed
                 </>
               ) : (
-                'Mark complete'
+                <>
+                  <IconCheck size={14} /> Complete the class
+                </>
               )}
             </button>
           )}
@@ -470,6 +476,48 @@ export function CurriculumVideo({
                   </div>
                 )}
               </dl>
+              {totalTopics > 0 && (
+                <div className="portal-lesson-progress-box">
+                  <div className="portal-lesson-progress-head">
+                    <span>Course progress</span>
+                    <strong>
+                      {completedCount}/{totalTopics} classes (
+                      {Math.round((completedCount / totalTopics) * 100)}%)
+                    </strong>
+                  </div>
+                  <div className="portal-progress-track" aria-hidden="true">
+                    <div
+                      className="portal-progress-fill"
+                      style={{
+                        width: `${Math.min(100, Math.round((completedCount / totalTopics) * 100))}%`,
+                      }}
+                    />
+                  </div>
+                </div>
+              )}
+              {onToggleComplete && (
+                <div style={{ marginTop: '12px' }}>
+                  <button
+                    type="button"
+                    className={completed ? 'portal-secondary is-active' : 'portal-primary'}
+                    style={{ width: '100%', justifyContent: 'center' }}
+                    onClick={onToggleComplete}
+                    disabled={saving}
+                  >
+                    {saving ? (
+                      'Saving…'
+                    ) : completed ? (
+                      <>
+                        <IconCheck size={14} /> Class completed
+                      </>
+                    ) : (
+                      <>
+                        <IconCheck size={14} /> Complete the class
+                      </>
+                    )}
+                  </button>
+                </div>
+              )}
               {(prevTopic || nextTopic) && onSelectTopic && (
                 <div className="portal-rail-nav" style={{ marginTop: '14px' }}>
                   <button

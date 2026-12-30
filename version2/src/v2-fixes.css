@@ -946,6 +946,37 @@
   background: #eaf8f7;
 }
 
+.v2-auth-pw-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.v2-auth-forgot-link {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: #007f86;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.v2-auth-forgot-link:hover {
+  text-decoration: underline;
+}
+
+.v2-form-success {
+  padding: 10px 12px;
+  border: 1px solid #a7f3d0;
+  border-radius: 9px;
+  background: #ecfdf5;
+  color: #065f46;
+  font-size: 13px;
+  line-height: 1.45;
+}
+
 .v2-auth-submit {
   width: 100%;
   justify-content: center;
